@@ -1,0 +1,11 @@
+# https://mise.jdx.dev -- Manages the tools and tasks of this repo.
+
+[tools]
+oxipng = "10.2.1"
+
+# ASSET TASKS
+# ===========
+
+[tasks."images:optimize"]
+description = "Losslessly recompresses the PNGs the mod ships (mod/Images). Changes no pixel; run it after a script of art/ rewrites one."
+run = "oxipng -o max --strip safe -r mod/Images"

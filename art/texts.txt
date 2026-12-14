@@ -1,0 +1,33 @@
+# Texts of the store images (preview and screenshots).
+# Edit the text after "=", then run: python3 art/store.py
+# " / " starts a new line. Lines starting with # are ignored.
+
+title = When Built
+
+# Preview (square)
+tagline = Set up a building / while it is still / a construction site
+details = Priority, shifts, slots, / policies, crops... / applied when it is built.
+
+# Screenshot 1: site and finished building side by side
+label_site = Construction site
+label_built = Finished building
+caption_1 = Set the building’s settings directly on its construction site. And it can notify you when it’s built.
+
+# Screenshot 2: dome site
+caption_2 = Dome policies, set before the dome is built
+
+# Screenshot 3: four panels
+caption_3 = Universities, farms, domes, residences, depots and more
+
+# Screenshot 4: what the mod does not cover yet (the README's list).
+# Each row: game icon name | text. Keep the icon name; add or remove todo_N lines freely.
+title_4 = Not covered yet
+sub_4 = Still to be set on the finished building, for now.
+todo_1 = traits | Dome traits filter
+todo_2 = select_plant | Pasture and vegetation harvest choices
+todo_3 = Stations | Station transport policy
+todo_4 = resource_exporting | Trade pad orders
+todo_5 = grid | Cable and pipe switches
+todo_6 = shuttle_1 | Mechanized depot shuttle access
+todo_7 = drone | Robotics hub work radius
+todo_8 = advanced | Queued upgrades, Vehicle Bay build orders

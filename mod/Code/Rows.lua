@@ -37,8 +37,30 @@ local CLOSED_HOME = {
 	"RolloverHint", T(8990, "<right_click> Open this residential slot"),
 }
 
--- Button icons are two-column sprites (idle, rollover) drawn with their own hex.
+-- The game's button icons are two-column sprites (idle, rollover) with an upright hex baked
+-- in, unlike a row's icon. Images/Buttons holds the glyph of each, cut out of its sprite, to
+-- draw on the section hex named here, the one of its sprite's colour.
+local BUTTON_BACKS = {
+	normal_priority = "base", high_priority = "base", urgent_priority = "base",
+	turn_off = "on", turn_on = "off", turn_warning = "limit",
+	specialization_all = "base", specialization_off = "base", specialization_on = "base",
+	colonists_all = "base", tourist = "base",
+	shuttle_allowed = "on", shuttle_forbidden = "off",
+	shuttle_transport_all = "base", shuttle_transport_cargo = "base", shuttle_transport_people = "base",
+	open = "base", close = "base",
+}
+
+-- Shows a button's icon (the game's sprite path) as a row icon; a sprite without a glyph is
+-- drawn as it is, with its own hex.
 local function SetButtonIcon(row, icon)
+	local name = icon:match("([%w_]+)%.%a+$")
+	local back = BUTTON_BACKS[name]
+	if back then
+		row:SetIcon(M.IMAGES .. "Buttons/" .. name .. ".png")
+		row:SetIconBack(SECTIONS .. "ip_sections_" .. back .. ".png")
+		row.idIcon:SetColumns(1)
+		return
+	end
 	row:SetIconBack("")
 	row:SetIcon(icon)
 	row.idIcon:SetColumns(2)
