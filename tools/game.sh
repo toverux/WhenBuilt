@@ -106,6 +106,8 @@ smoke() {
 	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/defaults.lua" >/dev/null
 	sleep 3
 	out+=$'\n'"$(SM_TIMEOUT_MS=30000 bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/defaults.lua")"
+	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/faults.lua")"
+	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/health.lua")"
 	printf '%s\n' "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
 	case "$out" in *FAIL*) return 1 ;; esac
 }

@@ -1,5 +1,6 @@
 -- When Built: the panel rows. Row builders take (window, site, view, class, setting) and draw
--- like the building's own infopanel controls, named beside each.
+-- like the building's own infopanel controls, named beside each. Their callbacks run under
+-- Guard, named after M.row_context, the setting AddSections is building (Hooks.lua).
 
 local M = WhenBuilt
 local View, Params, Get, NextValue, SlotsClosedAfterToggle = M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
@@ -48,17 +49,28 @@ local function YesNo(value)
 	return value and T(1138, "Yes") or T(1139, "No")
 end
 
+-- A callback guarded under the row being built.
+local function Guarded(phase, fn)
+	return M.Guarded(phase .. " " .. (M.row_context or "row"), fn)
+end
+
+-- A dome text getter or a text.
+local function Text(text)
+	if type(text) == "function" then return text() end
+	return text
+end
+
 -- A clickable row; row.update(self, view) draws it from a fresh View, row.change(step, win)
 -- edits the settings (step 1 on left click, -1 on right click; win is the row).
 local function AddRow(parent, site, row)
 	g_Classes[row.class or "InfopanelActiveSection"]:new({
 		TitleHAlign = row.title_align or "center",
 		RolloverHint = row.hint,
-		OnContextUpdate = function(self) row.update(self, (View(site))) end,
-		OnActivate = function(self) row.change(1, self) ObjModified(site) end,
-		OnAltActivate = function(self, context, gamepad)
+		OnContextUpdate = Guarded("draw", function(self) row.update(self, (View(site))) end),
+		OnActivate = Guarded("click", function(self) row.change(1, self) ObjModified(site) end),
+		OnAltActivate = Guarded("click", function(self, context, gamepad)
 			if not gamepad then row.change(-1, self) ObjModified(site) end
-		end,
+		end),
 	}, parent, site):OnContextUpdate(site)
 end
 
@@ -141,9 +153,9 @@ local function PolicyRow(window, site, view, class, setting)
 			local look = setting.looks[view[setting.key]]
 			self:SetIcon(SECTIONS .. look[1])
 			self:SetIconBack(SECTIONS .. look[2])
-			self:SetTitle(look[3])
+			self:SetTitle(Text(look[3]))
 			self:SetRolloverImageColor(look[4], true)
-			self:SetRolloverTitle(setting.title)
+			self:SetRolloverTitle(Text(setting.title))
 			self:SetRolloverText(setting.text)
 		end,
 	})
@@ -199,12 +211,12 @@ local function UpdateSlots(row, site, view, key, shift, max, shift_closed)
 		for i = 1, max do
 			local person = XTemplateSpawn("InfopanelPerson", slots)
 			person.OnPress = empty_func
-			person.OnAltPress = function()
+			person.OnAltPress = Guarded("click slot", function()
 				local closed = table.copy(View(site)[key] or empty_table)
 				closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, max)
 				Params(site)[key] = closed
 				ObjModified(site)
-			end
+			end)
 		end
 		slots:ResolveRelativeFocusOrder()
 	end
@@ -282,20 +294,20 @@ local function ResidenceSection(window, site, view, class, setting)
 	for i = 1, capacity do
 		InfopanelPerson:new({
 			OnPress = empty_func,
-			OnAltPress = function()
+			OnAltPress = Guarded("click slot", function()
 				local count = SlotsClosedAfterToggle(closed(), i, capacity)
 				Params(site)[setting.key] = count > 0 and count or nil
 				ObjModified(site)
-			end,
+			end),
 		}, list)
 	end
-	section.OnContextUpdate = function(self)
+	section.OnContextUpdate = Guarded("draw", function(self)
 		local open = capacity - closed()
 		self:SetTitleRight(Untranslated(open .. " / " .. capacity))
 		for i, person in ipairs(list) do
 			SetObjPropertyList(person, i <= open and OPEN_HOME or CLOSED_HOME)
 		end
-	end
+	end)
 	section:OnContextUpdate(site)
 end
 
@@ -311,10 +323,10 @@ local function RangeSection(window, site, view, class, setting)
 		RolloverText = Untranslated("Range the building gets when construction completes, in hexes."),
 	}, window, site)
 	local slider = InfopanelSlider:new({
-		OnScroll = function(self, scroll)
+		OnScroll = Guarded("scroll", function(self, scroll)
 			Params(site)[setting.key] = scroll
 			section:SetTitleRight(Untranslated(tostring(scroll)))
-		end,
+		end),
 	}, InfopanelSection.__content(section, site), site)
 	slider:SetScrollRange(min, max)
 	slider:SetScroll(view[setting.key])
