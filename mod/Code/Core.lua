@@ -298,6 +298,7 @@ end
 -- calls by name (get, set, toggle, needs), its button class or status getter, or what its
 -- check() reports. Methods are looked up on built classes, which hold inherited ones.
 local function Broken(setting)
+	if setting.dlc and not IsDlcAvailable(setting.dlc) then return end
 	local classes = type(setting.class) == "table" and setting.class or { setting.class }
 	local methods = { setting.get, setting.set, setting.toggle }
 	for _, name in ipairs(setting.needs or empty_table) do methods[#methods + 1] = name end
@@ -319,11 +320,14 @@ end
 function M.Validate()
 	M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {}
 	M.disabled = table.icopy(M.hook_problems)
+	local skipped = {}
 	for _, setting in ipairs(M.ALL or empty_table) do
 		local ok, why = M.Guard("validate " .. setting.key, Broken, setting)
 		why = ok and why or not ok and "validation failed"
 		if why then
 			M.disabled[#M.disabled + 1] = { what = "setting " .. setting.key, why = why }
+		elseif setting.dlc and not IsDlcAvailable(setting.dlc) then
+			skipped[#skipped + 1] = string.format("skipped setting %s: needs DLC %s", setting.key, setting.dlc)
 		else
 			M.SETTINGS[#M.SETTINGS + 1] = setting
 			M.SETTINGS_BY_KEY[setting.key] = setting
@@ -333,6 +337,7 @@ function M.Validate()
 	local lines = { string.format("version %s on game revision %s: %d settings, %d disabled",
 		tostring(CurrentModDef.version), tostring(LuaRevision), #M.SETTINGS, #M.disabled) }
 	for _, entry in ipairs(M.disabled) do lines[#lines + 1] = "disabled " .. entry.what .. ": " .. entry.why end
+	table.iappend(lines, skipped)
 	local banner = table.concat(lines, "\n")
 	if banner ~= M.banner then -- ClassesBuilt can come again with nothing changed
 		M.banner = banner

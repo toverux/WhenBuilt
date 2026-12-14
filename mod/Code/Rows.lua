@@ -203,74 +203,124 @@ local function OvertimeRow(window, site, view, class, setting)
 	})
 end
 
--- Worker or trainee slot icons in a sectionWorkshiftsRow's idWorkers strip (UIWorkshiftUpdate).
-local function UpdateSlots(row, site, view, key, shift, max, shift_closed)
-	local slots = row.idWorkers
-	if #slots ~= max then
-		slots:DeleteChildren()
-		for i = 1, max do
-			local person = XTemplateSpawn("InfopanelPerson", slots)
+-- Worker, trainee or Robot slot icons in a sectionWorkshiftsRow's idWorkers strip
+-- (UIWorkshiftUpdate): the first open ones, then closed ones, closed counted in view[key][shift].
+local function UpdateSlots(row, site, view, shift, slots)
+	local strip = row.idWorkers
+	if #strip ~= slots.max then
+		strip:DeleteChildren()
+		for i = 1, slots.max do
+			local person = XTemplateSpawn("InfopanelPerson", strip)
 			person.OnPress = empty_func
 			person.OnAltPress = Guarded("click slot", function()
+				local key = rawget(person, "slots_key")
 				local closed = table.copy(View(site)[key] or empty_table)
-				closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, max)
+				closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, slots.max)
 				Params(site)[key] = closed
 				ObjModified(site)
 			end)
 		end
-		slots:ResolveRelativeFocusOrder()
+		strip:ResolveRelativeFocusOrder()
 	end
-	slots:SetVisible(not shift_closed)
-	local open = max - ((view[key] or empty_table)[shift] or 0)
-	for i, person in ipairs(slots) do
-		SetObjPropertyList(person, i <= open and OPEN_SLOT or CLOSED_SLOT)
+	strip:SetVisible(slots.max > 0 and not slots.hidden)
+	local open = slots.max - ((view[slots.key] or empty_table)[shift] or 0)
+	for i, person in ipairs(strip) do
+		rawset(person, "slots_key", slots.key)
+		SetObjPropertyList(person, slots.props(i <= open))
 	end
 end
 
--- A shift that closes gets all its slots closed, one that opens none, as the building's own
--- CloseShift and OpenShift do.
-local function ToggleShift(site, shift, slots_key, max)
+-- Shift states as the building's GetShiftState: "open", "closed", or "robots" (DLC alan), where
+-- the robot_shifts setting is on.
+local function ShiftState(view, shift)
+	if M.SETTINGS_BY_KEY.robot_shifts and view.IsRobotShift and view:IsRobotShift(shift) then return "robots" end
+	return view.closed_shifts[shift] and "closed" or "open"
+end
+
+local function CanUseRobots(view, workplace)
+	return workplace and M.SETTINGS_BY_KEY.robot_shifts and view.CanUseRobots and view:CanUseRobots()
+end
+
+-- Night Shift Protection bans colonists from night shifts (UIWorkshiftUpdate, CanCycleToState).
+local function NightBanned(view, shift, workplace, training)
+	return shift == 3 and ActiveLaws.Policy_NightWork_Protection and (workplace and view.automation == 0 or training)
+end
+
+-- The state a click moves the shift to, as the building's CycleWorkshiftState: Open, Closed,
+-- Robots, skipping what the building cannot take. A single-shift building moves its shift to
+-- the clicked one instead, and a click on that shift switches it between colonists and Robots.
+-- The Full Automation law, which switches every shift along, is the game's to apply on completion.
+local CYCLE = { open = "closed", closed = "robots", robots = "open" }
+local function NextState(view, shift, workplace, training)
+	local robots = CanUseRobots(view, workplace)
+	local function allowed(state)
+		if state == "robots" then return robots end
+		if state == "open" then return not NightBanned(view, shift, workplace, training) and not (robots and view:IsRobotsOnly()) end
+		return view.active_shift == 0
+	end
+	local state = ShiftState(view, shift)
+	if view.active_shift > 0 and shift ~= view.active_shift then return ShiftState(view, view.active_shift) end
+	local next_state = CYCLE[state]
+	while next_state ~= state and not allowed(next_state) do next_state = CYCLE[next_state] end
+	return next_state
+end
+
+-- Writes the shift states, with each changed shift's slots as the building's OpenShift,
+-- CloseShift and SetShiftRobots leave them: a closed or Robots shift closes all its colonist
+-- slots, an open one none, and a new Robots shift opens all its Robot slots.
+local function SetShiftState(site, shift, state, slots_key, max)
 	local view = View(site)
-	local closed = table.copy(view.closed_shifts)
+	local states = {}
+	for i = 1, view.max_shifts do states[i] = ShiftState(view, i) end
+	local before = table.copy(states)
 	if view.active_shift > 0 then -- single-shift buildings move their shift
 		Params(site).active_shift = shift
-		for i = 1, view.max_shifts do closed[i] = i ~= shift end
+		for i = 1, view.max_shifts do states[i] = i == shift and state or "closed" end
 	else
-		closed[shift] = not closed[shift]
+		states[shift] = state
 	end
-	if slots_key then
-		local slots = table.copy(view[slots_key] or empty_table)
-		for i = 1, view.max_shifts do
-			if closed[i] ~= view.closed_shifts[i] then slots[i] = closed[i] and max or 0 end
+	local closed, slots = {}, slots_key and table.copy(view[slots_key] or empty_table)
+	local robots, robot_slots = {}, table.copy(view.closed_robot_slots or empty_table)
+	for i = 1, view.max_shifts do
+		closed[i] = states[i] == "closed"
+		robots[i] = states[i] == "robots"
+		if states[i] ~= before[i] then
+			if slots then slots[i] = states[i] ~= "open" and max or 0 end
+			if robots[i] then robot_slots[i] = 0 end
 		end
-		Params(site)[slots_key] = slots
+	end
+	if slots_key then Params(site)[slots_key] = slots end
+	if M.SETTINGS_BY_KEY.robot_shifts then
+		Params(site).robot_shifts = robots
+		Params(site).closed_robot_slots = robot_slots
 	end
 	Params(site).closed_shifts = closed
 end
 
--- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker or trainee slots
--- (closed_workplaces, closed_visitor_slots).
+-- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker, trainee or Robot
+-- slots (closed_workplaces, closed_visitor_slots, closed_robot_slots).
 local function ShiftRows(window, site, view, class, setting)
 	local workplace = IsKindOf(class, "Workplace") and view.max_workers > 0
 	local training = IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0
 	local slots_key = workplace and "closed_workplaces" or training and "closed_visitor_slots"
+	local max = workplace and view.max_workers or training and view.max_visitors or 0
+	local function slot_props(is_open) return is_open and OPEN_SLOT or CLOSED_SLOT end
 	for shift = 1, view.max_shifts do
 		AddRow(window, site, {
 			class = "sectionWorkshiftsRow",
 			hint = Untranslated("<left_click> Toggle work shift"),
 			update = function(self, view)
-				-- Night Shift Protection bans the night shift of colonist-staffed buildings.
-				local banned = shift == 3 and ActiveLaws.Policy_NightWork_Protection
-					and (workplace and view.automation == 0 or training)
 				self.FoldWhenHidden = true
-				self:SetVisible(not banned)
-				local closed = view.closed_shifts[shift]
+				self:SetRolloverHint(Untranslated(CanUseRobots(view, workplace) and "<left_click> Cycle work shift: ON, OFF, Robots"
+					or "<left_click> Toggle work shift"))
+				self:SetVisible(not NightBanned(view, shift, workplace, training) or CanUseRobots(view, workplace))
+				local state = ShiftState(view, shift)
 				local single_shift = view.active_shift > 0
 				self:SetRolloverTitle(ShiftNames[shift])
 				self:SetRolloverText(Untranslated(single_shift and "The shift this single-shift building works when construction completes."
 					or slots_key and "Work shift state when construction completes. Right-click a slot to close or open it."
 					or "Work shift state when construction completes."))
-				if closed then
+				if state == "closed" then
 					self:SetIcon(SECTIONS .. "workshifts_stop.tga")
 					self:SetTitle(workplace and single_shift and T(130, "N/A") or slots_key and T(7359, "Stopped Work Shift")
 						or T{6771, "<red>OFF</red>", red = TLookupTag("<infopanel_red>"), ["/red"] = TLookupTag("</infopanel_red>")})
@@ -280,11 +330,20 @@ local function ShiftRows(window, site, view, class, setting)
 						or T{6772, "<green>ON</green>", green = TLookupTag("<infopanel_green>"), ["/green"] = TLookupTag("</infopanel_green>")})
 				end
 				self:SetTitleRight("")
-				UpdateSlots(self, site, view, slots_key, shift,
-					workplace and view.max_workers or training and view.max_visitors or 0, closed)
+				local ui_row = state == "robots" and view:GetWorkshiftUIRow(shift) -- the DLC's Robots look
+				if ui_row then
+					self:SetIcon(ui_row.icon)
+					self:SetTitle(ui_row.title or "")
+				end
+				UpdateSlots(self, site, view, shift, state == "robots"
+					and { key = "closed_robot_slots", max = view.max_workers, props = function(is_open) return view:GetEmptyRobotSlotProps(is_open) end }
+					or { key = slots_key, max = max, props = slot_props, hidden = state == "closed" })
 			end,
 			change = function(step)
-				if step > 0 then ToggleShift(site, shift, slots_key, workplace and view.max_workers or view.max_visitors) end
+				if step > 0 then
+					local view = View(site)
+					SetShiftState(site, shift, NextState(view, shift, workplace, training), slots_key, max)
+				end
 			end,
 		})
 	end

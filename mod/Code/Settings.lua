@@ -11,6 +11,7 @@
 --   whole     also set from a site joining a built building as a part of it
 --   needs     other methods of the building its functions call, checked like get/set/toggle
 --   check     check(): why it cannot work in this game, beyond the names above, or nil
+--   dlc       the DLC it needs; without it the setting is skipped, not disabled
 -- Validate (Core.lua) disables an entry whose names are gone from the game, so name every
 -- method an entry calls on the building in get, set, toggle or needs. The table is built
 -- under Guard: a vanilla name it reads failing leaves the mod without settings, logged,
@@ -147,6 +148,13 @@ local function Settings()
 				end
 				return closed
 			end },
+		-- Robots shifts (DLC alan); ShiftRows draws them. Without a Robotics Hub in range or the
+		-- Full Automation law the game adjusts them on completion, as it does for a vanilla copy.
+		{ key = "robot_shifts", class = "Workplace", dlc = "alan", apply = false,
+			needs = { "CanUseRobots", "IsRobotShift", "GetOpenRobotSlots", "GetEmptyRobotSlotProps", "GetWorkshiftUIRow" },
+			initial = function(view) return {} end },
+		{ key = "closed_robot_slots", class = "Workplace", dlc = "alan", apply = false,
+			initial = function(view) return {} end },
 		{ key = "closed_visitor_slots", class = "TrainingBuilding", needs = { "IsClosedShift", "ClosePositions" },
 			initial = function(view) -- TrainingBuilding:CloseShift closes all of a closed shift's slots
 				local closed = {}

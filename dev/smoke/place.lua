@@ -1,11 +1,16 @@
 -- Smoke test, step 1 (tools/game.sh smoke): quick-builds one site per setting family
 -- with copy_params as the panel writes them. check.lua then compares the buildings.
 -- A case with lines = n places n adjacent freight station lines, which merge into one
--- station; the settings go on the last line and are expected on the station.
+-- station; the settings go on the last line and are expected on the station. A case with
+-- dlc runs only with that DLC.
 local cases = {
 	{ "MachinePartsFactory", { priority = 3, ui_working = false, overtime = true, notify = true, specialist_enforce_mode = true,
 		closed_shifts = { false, true, false }, closed_workplaces = { 2 } },
 		{ priority = 3, ui_working = false, overtime = true, specialist_enforce_mode = true, ["closed_shifts.2"] = true, ["closed_workplaces.1"] = 2 } },
+	{ "MetalsExtractor", { robot_shifts = { false, true, false }, closed_robot_slots = { [2] = 1 }, closed_workplaces = { [2] = 4 },
+		closed_shifts = { false, false, true } },
+		{ ["robot_shifts.2"] = true, ["closed_robot_slots.2"] = 1, ["closed_workplaces.2"] = 4, ["closed_shifts.2"] = false,
+			["closed_shifts.3"] = true }, dlc = "alan" },
 	{ "StirlingGenerator", { opened = true }, { opened = true } },
 	{ "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
 	{ "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
@@ -42,6 +47,7 @@ local function PlaceLines(i, case)
 end
 
 for i, case in ipairs(cases) do
+	if case.dlc and not IsDlcAvailable(case.dlc) then goto next end
 	local bld
 	if case.lines then
 		bld = PlaceLines(i, case)
@@ -53,6 +59,7 @@ for i, case in ipairs(cases) do
 		bld = site:Complete(true)
 	end
 	pending[#pending + 1] = { class = case[1], handle = bld.handle, expect = case[3], notify = case[2].notify }
+	::next::
 end
 rawset(_G, "WhenBuiltSmoke", pending)
 return #pending .. " buildings placed"
