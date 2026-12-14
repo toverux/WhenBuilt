@@ -1,0 +1,51 @@
+# Infopanel button actions (OnPressParam in the game's XDef source) that no SETTINGS toggle
+# covers, each with why. tools/buttons.ts fails on an action missing from both, and on a line
+# here the game no longer has. Format: Action: reason
+TogglePriority: covered by the priority setting, whose row draws the button
+ActionCommunicate: mystery action, not a setting
+ActionFeedPower: mystery action, not a setting
+ActionPierceTheShell: mystery action, not a setting
+ActionTurnToMetal: mystery action, not a setting
+ActionTurnToPolymer: mystery action, not a setting
+ActionTurnToRareMetals: mystery action, not a setting
+AddFreightTrain: action on a built station
+AddPassengerTrain: action on a built station
+ClearRoute: unit route action
+ToggleCreateRouteMode: unit route action
+ConstructAndroid: production order on a built building
+ConstructDrone: production order on a built building
+ConstructTrain: production order on a built building
+QueueConstructShuttle: production order on a built building
+ConvertDroneToPrefab: drone action
+UseDronePrefab: drone action
+DropCarriedResourceFromUI: unit action
+LoadResource: unit action
+UnloadResource: unit action
+Demolish: building lifecycle action
+ToggleDemolish: building lifecycle action
+DestroyedRebuild: building lifecycle action
+ToggleRefab: building lifecycle action
+ToggleRepair: building lifecycle action
+ToggleDestroyFromUI: building lifecycle action
+ToggleRequestClear: rubble clearing, not a building
+CycleSemaphoreMode: train semaphores have no building template, so no site panel
+RemoveSemaphore: train semaphore action
+ToggleAutoMode: rover mode
+ToggleBuildMode: rover mode
+ToggleChargeMode: rover mode
+ToggleControlMode: rover mode
+ToggleDeployDrones: rover mode
+ToggleDrillMode: rover mode
+ToggleInteraction: rover mode
+ToggleLinkInteractionMode: rover mode
+ToggleReassignAllInteractionMode: rover mode
+ToggleReassignInteractionMode: rover mode
+ToggleSiegeMode: rover mode
+UIBlast: rocket action; rockets build without a site panel
+UICancelFlight: rocket action
+UIEditPayload: rocket and space elevator payload order, not a setting
+UILaunch: rocket action
+UIToggleAutoMode: rocket auto mode; rockets build without a site panel
+UIOpenTouristOverview: opens a dialog
+Switch: not covered yet: cable and pipe switch state (roadmap)
+OpenFilterTraits: not covered yet: dome traits filter (roadmap)

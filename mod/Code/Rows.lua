@@ -227,7 +227,9 @@ local function UpdateSlots(row, site, view, key, shift, max, shift_closed)
 	end
 end
 
-local function ToggleShift(site, shift)
+-- A shift that closes gets all its slots closed, one that opens none, as the building's own
+-- CloseShift and OpenShift do.
+local function ToggleShift(site, shift, slots_key, max)
 	local view = View(site)
 	local closed = table.copy(view.closed_shifts)
 	if view.active_shift > 0 then -- single-shift buildings move their shift
@@ -235,6 +237,13 @@ local function ToggleShift(site, shift)
 		for i = 1, view.max_shifts do closed[i] = i ~= shift end
 	else
 		closed[shift] = not closed[shift]
+	end
+	if slots_key then
+		local slots = table.copy(view[slots_key] or empty_table)
+		for i = 1, view.max_shifts do
+			if closed[i] ~= view.closed_shifts[i] then slots[i] = closed[i] and max or 0 end
+		end
+		Params(site)[slots_key] = slots
 	end
 	Params(site).closed_shifts = closed
 end
@@ -274,7 +283,9 @@ local function ShiftRows(window, site, view, class, setting)
 				UpdateSlots(self, site, view, slots_key, shift,
 					workplace and view.max_workers or training and view.max_visitors or 0, closed)
 			end,
-			change = function(step) if step > 0 then ToggleShift(site, shift) end end,
+			change = function(step)
+				if step > 0 then ToggleShift(site, shift, slots_key, workplace and view.max_workers or view.max_visitors) end
+			end,
 		})
 	end
 end

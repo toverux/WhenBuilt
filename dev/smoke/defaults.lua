@@ -1,12 +1,29 @@
--- For every template the mod has rows for: the View of an untouched site must match the
--- building it completes into, after GameInit. Run twice (tools/game.sh smoke): the first run
--- places and completes, the second compares. Lists the fields that differ. Spires go inside
--- the save's first dome (their GameInit needs it).
-local KEYS = { "priority", "ui_working", "active_shift", "closed_shifts", "max_workers", "max_visitors", "capacity",
-	"UIRange", "overtime", "trait1", "trait2", "trait3", "specialization", "training_policy", "selected_crop",
-	"selected_recipes", "specialist_enforce_mode", "filter_residents", "transport_mode", "opened", "user_include_in_lrt", "stockpiling", "is_unloading", "birth_policy", "accept_colonists", "allow_work_in_connected", "allow_service_in_connected" }
-local CLASSES = { "ShiftsBuilding", "Residence", "UIRangeBuilding", "DroneControl", "Dome", "TrainingBuilding",
-	"FarmBase", "RecipeProductionBuilding", "Workplace", "HotelBase", "ShuttleHubBase", "StirlingGeneratorBase", "StorageDepot", "Elevator", "MechanizedDepot" }
+-- For every template a setting more specific than Building has: an untouched site's View must
+-- match the building it completes into, after GameInit. Run twice (tools/game.sh smoke): the
+-- first run places and completes, the second compares, setting by setting (WhenBuilt.SETTINGS,
+-- read on the building as the mod reads it) plus the fields rows read. Each site completes with
+-- the table the mod creates on a first click, with nothing set: untouched rows must change
+-- nothing, also through the game's own ApplyCopyParams. Spires go inside the first dome
+-- (their GameInit needs it).
+local M = WhenBuilt
+local VIEW_FIELDS = { "active_shift", "max_workers", "max_visitors", "capacity" } -- read by rows, not settings
+
+local function Checked(class)
+	local settings = {}
+	for _, setting in ipairs(M.SETTINGS) do
+		if (setting.apply ~= false or setting.row) and M.Is(class, setting.class) then settings[#settings + 1] = setting end
+	end
+	return settings
+end
+
+local CLASSES = {}
+for _, setting in ipairs(M.SETTINGS) do
+	for _, name in ipairs(type(setting.class) == "table" and setting.class or { setting.class }) do
+		if name ~= "Building" then table.insert_unique(CLASSES, name) end
+	end
+end
+
+local function Copy(value) return type(value) == "table" and table.copy(value) or value end
 
 local pending = rawget(_G, "WhenBuiltDefaults")
 if not pending then
@@ -19,13 +36,11 @@ if not pending then
 			local dome = template.dome_spot == "Spire" and UICity.labels.Dome[1]
 			local pos = dome and dome:GetPos() or point(100000 + (i % 12) * 40000, 520000 + (i // 12) * 40000)
 			local site = PlaceConstructionSite(UICity, id, pos, 0)
+			ConstructionSite.WhenBuiltParams(site)
 			local view = site:WhenBuiltView()
 			local expected = {}
-			for _, key in ipairs(KEYS) do
-				local value = view[key]
-				expected[key] = type(value) == "table" and table.copy(value) or value
-			end
-			expected.work_radius = view.UIWorkRadius
+			for _, setting in ipairs(Checked(class)) do expected[setting.key] = Copy(view[setting.key]) end
+			for _, field in ipairs(VIEW_FIELDS) do expected[field] = Copy(view[field]) end
 			local bld = site:Complete(true)
 			pending[#pending + 1] = { id = id, handle = bld.handle, expected = expected }
 		end
@@ -34,22 +49,25 @@ if not pending then
 	return "placed " .. #pending
 end
 rawset(_G, "WhenBuiltDefaults", nil)
-local function same(a, b)
+
+local function Same(a, b)
 	if type(a) == "table" and type(b) == "table" then
 		for k = 1, 3 do if (a[k] or false) ~= (b[k] or false) then return false end end
 		return true
 	end
 	return a == b
 end
+local function Show(value) return type(value) == "table" and TableToLuaCode(value, " ") or tostring(value) end
+
 local lines = {}
 for _, case in ipairs(pending) do
 	local bld = HandleToObject[case.handle]
 	local bad = {}
 	for key, want in sorted_pairs(case.expected) do
-		local got = bld[key]
-		if got ~= nil and not same(want, got) then
-			bad[#bad + 1] = string.format("%s=%s (view %s)", key, type(got) == "table" and TableToLuaCode(got, " ") or tostring(got),
-				type(want) == "table" and TableToLuaCode(want, " ") or tostring(want))
+		local setting = M.SETTINGS_BY_KEY[key]
+		local got = setting and M.Observed(bld, setting) or bld[key]
+		if got ~= nil and not Same(want, got) then
+			bad[#bad + 1] = string.format("%s=%s (view %s)", key, Show(got), Show(want))
 		end
 	end
 	if #bad > 0 then lines[#lines + 1] = case.id .. ": " .. table.concat(bad, ", ") end
@@ -57,4 +75,5 @@ for _, case in ipairs(pending) do
 end
 -- A deleted drone hub leaves its drones behind; hundreds of them stall the game once saved.
 for _, drone in ipairs(table.icopy(UICity.labels.OrphanDrone or empty_table)) do DoneObject(drone) end
-return (#lines == 0 and "PASS" or "FAIL") .. " defaults of " .. #pending .. " buildings" .. (#lines > 0 and "\n" .. table.concat(lines, "\n") or "")
+return (#lines == 0 and "PASS" or "FAIL") .. " defaults of " .. #pending .. " buildings"
+	.. (#lines > 0 and "\n" .. table.concat(lines, "\n") or "")

@@ -346,3 +346,4 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- until Valida
 M.Is, M.View, M.Params, M.Get, M.JoinsBuilt = Is, View, Params, Get, JoinsBuilt
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
+M.Observed = Observed -- for dev/smoke

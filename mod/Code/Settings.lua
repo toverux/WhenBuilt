@@ -148,6 +148,13 @@ local function Settings()
 				return closed
 			end },
 		{ key = "closed_visitor_slots", class = "TrainingBuilding", needs = { "IsClosedShift", "ClosePositions" },
+			initial = function(view) -- TrainingBuilding:CloseShift closes all of a closed shift's slots
+				local closed = {}
+				for shift = 1, view.max_shifts do
+					if view.closed_shifts[shift] then closed[shift] = view.max_visitors end
+				end
+				return closed
+			end,
 			apply = function(bld, value)
 				for shift, closed in pairs(value) do
 					if closed > 0 and not bld:IsClosedShift(shift) then bld:ClosePositions(shift, bld.max_visitors - closed + 1) end
