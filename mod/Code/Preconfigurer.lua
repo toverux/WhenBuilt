@@ -20,21 +20,33 @@ local function BuildingClass(site, template)
 	return g_Classes[template.template_class ~= "" and template.template_class or site.building_class]
 end
 
--- The sites of a construction group complete together into one building (freight station
--- lines merge into one station), so they share one table: the first any member holds.
--- copy_params is false on a normally placed site.
+-- A construction group's sites complete together. Freight station lines merge into one
+-- building (FreightStationConstructionSite:GetCompletedClass): the first line, or the station's
+-- own site in a rebuild, becomes the station and the others parts of it, so the settings live
+-- on that line alone; a line joining a built station keeps its own table, for what applies to
+-- the whole (setting.whole). Other groups (an elevator's two ends) complete into a building
+-- each and share one table. copy_params is false on a normally placed site.
+local function JoinsBuilt(site)
+	local leader = site.merge_leader
+	return leader and IsValid(leader.merge_parent)
+end
+
+local function Holders(site)
+	local leader = site.merge_leader
+	if leader and not JoinsBuilt(site) then return { leader.construction_group[2] } end
+	return not leader and site.construction_group or { site }
+end
+
 local function Shared(site)
-	if site.copy_params then return site.copy_params end
-	for _, member in ipairs(site.construction_group or empty_table) do
-		if member.copy_params then return member.copy_params end
+	for _, holder in ipairs(Holders(site)) do
+		if holder.copy_params then return holder.copy_params end
 	end
 end
 
 local function Params(site)
 	-- Workplace and universal depot ApplyCopyParams iterate these without a nil check.
 	local params = Shared(site) or { closed_workplaces = {}, forbidden_resources = {} }
-	for _, member in ipairs(site.construction_group or { site }) do member.copy_params = params end
-	site.copy_params = params
+	for _, holder in ipairs(Holders(site)) do holder.copy_params = params end
 	return params
 end
 
@@ -156,10 +168,10 @@ end
 
 -- Once GameInit is done, which resets some settings (DroneHubBase sets the radius to its
 -- maximum). Each setting is applied on its own, so one failing leaves the others applied.
-local function ApplySettings(bld, params)
+local function ApplySettings(bld, params, whole)
 	for _, setting in ipairs(SETTINGS) do
 		local value = params[setting.key]
-		if value ~= nil and setting.apply ~= false and Is(bld, setting.class) then
+		if value ~= nil and setting.apply ~= false and Is(bld, setting.class) and (not whole or setting.whole) then
 			procall(ApplySetting, bld, setting, value)
 		end
 	end
@@ -180,20 +192,19 @@ end
 
 -- GameInit runs from a thread after creation. Once the building's has started, a new thread
 -- queues behind the GameInits of what it created (a mechanized depot's stockpile).
--- The settings go to what selecting the building selects: a freight station line completes
--- into a part of its station, which also gets what the game applies (ApplyCopyParams).
+-- A site completing into a part of another building (a freight station line; selecting the
+-- part selects the whole) applies only what applies to the whole.
 local function ApplyExtras(bld, params)
 	CreateGameTimeThread(function()
 		while GameInitThreads[bld] do Sleep(1) end
 		CreateGameTimeThread(function()
 			if not IsValid(bld) then return end
-			local target = SelectionPropagate(bld)
-			if target ~= bld and IsKindOf(target, "Building") then
-				target:ApplyCopyParams(params)
-			else
-				target = bld
+			local whole = SelectionPropagate(bld)
+			if whole == bld then
+				ApplySettings(bld, params)
+			elseif IsKindOf(whole, "Building") then
+				ApplySettings(whole, params, true)
 			end
-			ApplySettings(target, params)
 		end)
 	end)
 end
@@ -614,6 +625,7 @@ end
 --   apply     apply(bld, value) when no single setter does; false: the game applies it
 --   gather    gather(bld) for GetCopyParams (default: get, or the field); false: copies leave it
 --   initial   initial(view, class): the value the building sets itself in Init or GameInit
+--   whole     also set from a site joining a built building as a part of it
 
 local PRIORITIES, BIRTH_POLICIES = {}, {}
 for priority = 1, const.MaxBuildingPriority do PRIORITIES[priority] = priority end
@@ -621,7 +633,7 @@ for policy = 0, BirthPolicy.MAX - 1 do BIRTH_POLICIES[#BIRTH_POLICIES + 1] = pol
 local SCHOOLS = { "SchoolBase", "SanatoriumBase" }
 
 SETTINGS = {
-	{ key = "notify", class = "Building", row = NotifyRow, gather = false,
+	{ key = "notify", class = "Building", row = NotifyRow, gather = false, whole = true,
 		apply = function(bld, value) if value then AddObjectToNotification(bld, nil, "PreconfigurerBuilt") end end },
 	{ key = "priority", class = "Building", apply = false, row = PriorityRow,
 		when = function(view) return view.prio_button end,
@@ -782,8 +794,10 @@ local function AddSections(window, site)
 		RolloverTitle = Untranslated("When Built"),
 		RolloverText = Untranslated("Settings the building gets when construction completes. The construction site's own priority and pause buttons only affect construction."),
 	}, window, site)
+	local joins = JoinsBuilt(site)
 	for _, setting in ipairs(SETTINGS) do
-		if setting.row and Is(class, setting.class) and (not setting.when or setting.when(view, class)) then
+		if setting.row and Is(class, setting.class) and (not joins or setting.whole)
+			and (not setting.when or setting.when(view, class)) then
 			setting.row(window, site, view, class, setting)
 		end
 	end

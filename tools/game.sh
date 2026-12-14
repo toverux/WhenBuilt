@@ -97,6 +97,11 @@ smoke() {
 	local out; out="$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/check.lua")"
 	sleep 2
 	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/check.lua")"
+	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua" >/dev/null
+	sleep 2
+	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua" >/dev/null
+	sleep 2
+	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua")"
 	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/panels.lua")"
 	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/defaults.lua" >/dev/null
 	sleep 3
