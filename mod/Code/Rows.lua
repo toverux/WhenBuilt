@@ -87,7 +87,7 @@ local function NotifyRow(window, site, view, class, setting)
 		title_align = "left",
 		hint = Untranslated("<left_click> Toggle"),
 		update = function(self, view)
-			self:SetIcon(SECTIONS .. "attention.png")
+			self:SetIcon(M.IMAGES .. (view.notify and "notify_on.png" or "notify.png"))
 			self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
 			self:SetTitle(Untranslated("Notify When Built"))
 			self:SetTitleRight(YesNo(view.notify))

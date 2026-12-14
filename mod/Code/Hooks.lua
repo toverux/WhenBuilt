@@ -11,7 +11,7 @@ local function AddSections(window, site)
 	if not view then return end
 	local section = InfopanelSection:new({
 		Title = Untranslated("When Built"),
-		Icon = M.SECTIONS .. "construction.png",
+		Icon = M.IMAGES .. "when_built.png",
 		ShowRightTitle = false,
 		RolloverTitle = Untranslated("When Built"),
 		RolloverText = Untranslated("Settings the building gets when construction completes. The construction site's own priority and pause buttons only affect construction."),

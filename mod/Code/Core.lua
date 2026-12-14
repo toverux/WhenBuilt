@@ -11,6 +11,8 @@
 WhenBuilt = {}
 local M = WhenBuilt
 M.NOTIFICATION = "WhenBuiltComplete"
+-- A loaded mod's files are mounted here, packed or not.
+M.IMAGES = "Mod/" .. CurrentModId .. "/Images/"
 
 ---- Errors and log -------------------------------------------------------------
 -- A game update that renames what a setting uses is expected: validation (Validate) disables
@@ -283,7 +285,7 @@ if not NotificationPresets[M.NOTIFICATION] then
 		group = "Default",
 		Title = Untranslated("Construction Complete"),
 		ItemText = Untranslated("<DisplayName>"),
-		Image = "UI/IconsRemaster/Notifications/drone.png",
+		Image = M.IMAGES .. "notification.png",
 		FxAction = "UINotification",
 		Expiration = 60000,
 		GameTime = false,
