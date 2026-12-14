@@ -1,0 +1,409 @@
+-- When Built: the panel rows. Row builders take (window, site, view, class, setting) and draw
+-- like the building's own infopanel controls, named beside each.
+
+local M = WhenBuilt
+local View, Params, Get, NextValue, SlotsClosedAfterToggle = M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
+
+-- Row builders take (window, site, view, class, setting) and draw like the building's own
+-- infopanel controls, named beside each.
+
+local SECTIONS = "UI/IconsRemaster/Sections/"
+local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
+
+-- Vanilla slot rollovers (OpenSlot/ClosedSlot in Workplace.lua, sectionResidenceList).
+local OPEN_SLOT = {
+	"Icon", "UI/Infopanel/colonist_empty.tga",
+	"RolloverTitle", T(4218, "Free Work Slot"),
+	"RolloverText", T(4219, "Free work slot. Unemployed Workers automatically seek jobs within their Dome.<newline><newline><red>Free work slots reduce workplace performance.</red>"),
+	"RolloverHint", T(7529, "<right_click> Close this work slot"),
+}
+local CLOSED_SLOT = {
+	"Icon", "UI/Infopanel/colonist_closed.tga",
+	"RolloverTitle", T(4222, "Closed Work Slot"),
+	"RolloverText", T(4223, "This work slot is closed. Workers will never occupy it.<newline><newline><red>Closed work slots reduce workplace performance.</red>"),
+	"RolloverHint", T(7530, "<right_click> Open this work slot"),
+}
+local OPEN_HOME = {
+	"Icon", "UI/Infopanel/colonist_empty.png",
+	"RolloverTitle", T(3976, "Free slot"),
+	"RolloverText", T(4175, "A free Residential slot."),
+	"RolloverHint", T(8988, "<right_click> Close this residential slot"),
+}
+local CLOSED_HOME = {
+	"Icon", "UI/Infopanel/colonist_closed.png",
+	"RolloverTitle", T(4176, "Closed slot"),
+	"RolloverText", T(4177, "This slot is closed. Colonists will never occupy it."),
+	"RolloverHint", T(8990, "<right_click> Open this residential slot"),
+}
+
+-- Button icons are two-column sprites (idle, rollover) drawn with their own hex.
+local function SetButtonIcon(row, icon)
+	row:SetIconBack("")
+	row:SetIcon(icon)
+	row.idIcon:SetColumns(2)
+	row.idIcon:SetColumn(1)
+end
+
+local function YesNo(value)
+	return value and T(1138, "Yes") or T(1139, "No")
+end
+
+-- A clickable row; row.update(self, view) draws it from a fresh View, row.change(step, win)
+-- edits the settings (step 1 on left click, -1 on right click; win is the row).
+local function AddRow(parent, site, row)
+	g_Classes[row.class or "InfopanelActiveSection"]:new({
+		TitleHAlign = row.title_align or "center",
+		RolloverHint = row.hint,
+		OnContextUpdate = function(self) row.update(self, (View(site))) end,
+		OnActivate = function(self) row.change(1, self) ObjModified(site) end,
+		OnAltActivate = function(self, context, gamepad)
+			if not gamepad then row.change(-1, self) ObjModified(site) end
+		end,
+	}, parent, site):OnContextUpdate(site)
+end
+
+-- A row cycling the setting through its values.
+local function AddCycleRow(window, site, setting, row)
+	row.change = function(step)
+		Params(site)[setting.key] = NextValue(setting, View(site)[setting.key], step)
+	end
+	AddRow(window, site, row)
+end
+
+local function NotifyRow(window, site, view, class, setting)
+	AddCycleRow(window, site, setting, {
+		title_align = "left",
+		hint = Untranslated("<left_click> Toggle"),
+		update = function(self, view)
+			self:SetIcon(SECTIONS .. "attention.png")
+			self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
+			self:SetTitle(Untranslated("Notify When Built"))
+			self:SetTitleRight(YesNo(view.notify))
+			self:SetRolloverTitle(Untranslated("Notify When Built"))
+			self:SetRolloverText(Untranslated("Show a notification when construction completes. Click it to view the building."))
+		end,
+	})
+end
+
+-- As the building's priority button (ipBuilding).
+local function PriorityRow(window, site, view, class, setting)
+	AddCycleRow(window, site, setting, {
+		title_align = "left",
+		hint = Untranslated("<left_click> Increase priority <right_click> Decrease priority"),
+		update = function(self, view)
+			local name = GetBuildingPriorityName(view.priority)
+			SetButtonIcon(self, IPBUTTONS .. (({ "normal_priority.png", "high_priority.png" })[view.priority] or "urgent_priority.png"))
+			self:SetTitle(T(172, "Priority"))
+			self:SetTitleRight(name)
+			self:SetRolloverTitle(Untranslated("Priority When Built"))
+			self:SetRolloverText(Untranslated{"Priority affects how often the building is serviced by Drones and which buildings stop first when a grid runs short.<newline><newline>Priority when built:<right><em><name></em>", name = name})
+		end,
+	})
+end
+
+-- A building's top-bar toggle button (InfopanelButton) as a row: the button's own class
+-- gives its static look (setting.button.class), its OnContextUpdate and the building's
+-- <toggle>_Update its state. setting.button.status names the status getter (Get<status>)
+-- shown on the right, else On/Off. Texts get the status and the value as parameters: a View
+-- is a plain table, which text tags do not read.
+local function ButtonRow(window, site, view, class, setting)
+	local button = setting.button
+	local vanilla = button.class and g_Classes[button.class]
+	AddCycleRow(window, site, setting, {
+		title_align = "left",
+		hint = Untranslated("<left_click> Toggle"),
+		update = function(self, view)
+			local value = view[setting.key]
+			local status = button.status and view["Get" .. button.status](view)
+				or value and T(471481748053, "On") or T(561095844673, "Off")
+			self:SetIcon(vanilla and vanilla.Icon or "")
+			self:SetRolloverTitle(button.title or vanilla.RolloverTitle)
+			self:SetRolloverText(T{button.text or vanilla.RolloverText, [button.status or ""] = status, [setting.key] = value})
+			if vanilla and vanilla.OnContextUpdate ~= InfopanelButton.OnContextUpdate then
+				vanilla.OnContextUpdate(self, view)
+			end
+			local update = view[setting.toggle .. "_Update"]
+			if update then update(view, self) end
+			SetButtonIcon(self, self.idIcon:GetImage()) -- the row keeps its icon on idIcon
+			self:SetRolloverHint(Untranslated("<left_click> Toggle"))
+			self:SetTitle(self:GetRolloverTitle())
+			self:SetTitleRight(status)
+		end,
+	})
+end
+
+-- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] =
+-- { icon, back, title, color }, setting.title and setting.text its rollover.
+local function PolicyRow(window, site, view, class, setting)
+	AddCycleRow(window, site, setting, {
+		hint = Untranslated("<left_click> Change"),
+		update = function(self, view)
+			local look = setting.looks[view[setting.key]]
+			self:SetIcon(SECTIONS .. look[1])
+			self:SetIconBack(SECTIONS .. look[2])
+			self:SetTitle(look[3])
+			self:SetRolloverImageColor(look[4], true)
+			self:SetRolloverTitle(setting.title)
+			self:SetRolloverText(setting.text)
+		end,
+	})
+end
+
+-- As the depot's storage row (sectionStorageRow), drawn by the depot's own functions.
+local function StorageModeRow(window, site, view, class, setting)
+	local res = view.storable_resources[1] -- as MechanizedDepot:GameInit sets resource
+	AddCycleRow(window, site, setting, {
+		title_align = "left",
+		hint = Untranslated("<left_click> Next storage mode <right_click> Previous storage mode"),
+		update = function(self, view)
+			self:SetIcon(view:GetResAcceptIcon(res))
+			self:SetIconBack(SECTIONS .. "ip_sections_base.png")
+			self:SetTitle(Resources[res].display_name)
+			self:SetRolloverTitle(Resources[res].display_name)
+			self:SetRolloverText(view:ResourceRolloverText(res))
+		end,
+	})
+end
+
+-- As the building's Heavy Workload row (sectionWorkshifts).
+local function OvertimeRow(window, site, view, class, setting)
+	AddRow(window, site, {
+		title_align = "left",
+		hint = Untranslated("<left_click> Toggle Heavy Workload"),
+		update = function(self, view)
+			local forbidden = ActiveLaws.Policy_HeavyWorkload_Protection
+			local on = view.overtime and not forbidden
+			self:SetIcon("UI/InfopanelRemaster/infopanel_workshift_time.png")
+			self.idIcon:SetColumns(2)
+			self.idIcon:SetRows(2)
+			self.idIcon:SetColumn(1)
+			self.idIcon:SetRow(on and 2 or 1)
+			self:SetTitle(T(701688904107, "Heavy Workload"))
+			self:SetTitleRight(forbidden and T(8884, "Forbidden") or on and T(471481748053, "On") or T(561095844673, "Off"))
+			self:SetRolloverTitle(T(701688904107, "Heavy Workload"))
+			self:SetRolloverText(Untranslated("Working on a <em>Heavy Workload</em> increases worker performance but inflicts <em>Sanity</em> and <em>Health</em> penalties on them."))
+		end,
+		change = function(step)
+			if step > 0 and not ActiveLaws.Policy_HeavyWorkload_Protection then
+				Params(site).overtime = not View(site).overtime
+			end
+		end,
+	})
+end
+
+-- Worker or trainee slot icons in a sectionWorkshiftsRow's idWorkers strip (UIWorkshiftUpdate).
+local function UpdateSlots(row, site, view, key, shift, max, shift_closed)
+	local slots = row.idWorkers
+	if #slots ~= max then
+		slots:DeleteChildren()
+		for i = 1, max do
+			local person = XTemplateSpawn("InfopanelPerson", slots)
+			person.OnPress = empty_func
+			person.OnAltPress = function()
+				local closed = table.copy(View(site)[key] or empty_table)
+				closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, max)
+				Params(site)[key] = closed
+				ObjModified(site)
+			end
+		end
+		slots:ResolveRelativeFocusOrder()
+	end
+	slots:SetVisible(not shift_closed)
+	local open = max - ((view[key] or empty_table)[shift] or 0)
+	for i, person in ipairs(slots) do
+		SetObjPropertyList(person, i <= open and OPEN_SLOT or CLOSED_SLOT)
+	end
+end
+
+local function ToggleShift(site, shift)
+	local view = View(site)
+	local closed = table.copy(view.closed_shifts)
+	if view.active_shift > 0 then -- single-shift buildings move their shift
+		Params(site).active_shift = shift
+		for i = 1, view.max_shifts do closed[i] = i ~= shift end
+	else
+		closed[shift] = not closed[shift]
+	end
+	Params(site).closed_shifts = closed
+end
+
+-- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker or trainee slots
+-- (closed_workplaces, closed_visitor_slots).
+local function ShiftRows(window, site, view, class, setting)
+	local workplace = IsKindOf(class, "Workplace") and view.max_workers > 0
+	local training = IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0
+	local slots_key = workplace and "closed_workplaces" or training and "closed_visitor_slots"
+	for shift = 1, view.max_shifts do
+		AddRow(window, site, {
+			class = "sectionWorkshiftsRow",
+			hint = Untranslated("<left_click> Toggle work shift"),
+			update = function(self, view)
+				-- Night Shift Protection bans the night shift of colonist-staffed buildings.
+				local banned = shift == 3 and ActiveLaws.Policy_NightWork_Protection
+					and (workplace and view.automation == 0 or training)
+				self.FoldWhenHidden = true
+				self:SetVisible(not banned)
+				local closed = view.closed_shifts[shift]
+				local single_shift = view.active_shift > 0
+				self:SetRolloverTitle(ShiftNames[shift])
+				self:SetRolloverText(Untranslated(single_shift and "The shift this single-shift building works when construction completes."
+					or slots_key and "Work shift state when construction completes. Right-click a slot to close or open it."
+					or "Work shift state when construction completes."))
+				if closed then
+					self:SetIcon(SECTIONS .. "workshifts_stop.tga")
+					self:SetTitle(workplace and single_shift and T(130, "N/A") or slots_key and T(7359, "Stopped Work Shift")
+						or T{6771, "<red>OFF</red>", red = TLookupTag("<infopanel_red>"), ["/red"] = TLookupTag("</infopanel_red>")})
+				else
+					self:SetIcon(SECTIONS .. "workshifts_active.tga")
+					self:SetTitle(slots_key and ""
+						or T{6772, "<green>ON</green>", green = TLookupTag("<infopanel_green>"), ["/green"] = TLookupTag("</infopanel_green>")})
+				end
+				self:SetTitleRight("")
+				UpdateSlots(self, site, view, slots_key, shift,
+					workplace and view.max_workers or training and view.max_visitors or 0, closed)
+			end,
+			change = function(step) if step > 0 then ToggleShift(site, shift) end end,
+		})
+	end
+end
+
+-- As the building's Residents section (sectionResidence, sectionResidenceList).
+local function ResidenceSection(window, site, view, class, setting)
+	local capacity = view.capacity
+	local section = InfopanelSection:new({
+		Title = T(702480492408, "Residents"),
+		Icon = SECTIONS .. "colonist.png",
+		TitleHAlign = "stretch",
+		RolloverTitle = Untranslated("Residents When Built"),
+		RolloverText = Untranslated("Residential slots open when construction completes. Right-click a slot to close or open it."),
+	}, window, site)
+	local list = XWindow:new({ HAlign = "center", LayoutMethod = "HWrap" }, InfopanelSection.__content(section, site), site)
+	local function closed() return Get(site, setting.key, 0) end
+	for i = 1, capacity do
+		InfopanelPerson:new({
+			OnPress = empty_func,
+			OnAltPress = function()
+				local count = SlotsClosedAfterToggle(closed(), i, capacity)
+				Params(site)[setting.key] = count > 0 and count or nil
+				ObjModified(site)
+			end,
+		}, list)
+	end
+	section.OnContextUpdate = function(self)
+		local open = capacity - closed()
+		self:SetTitleRight(Untranslated(open .. " / " .. capacity))
+		for i, person in ipairs(list) do
+			SetObjPropertyList(person, i <= open and OPEN_HOME or CLOSED_HOME)
+		end
+	end
+	section:OnContextUpdate(site)
+end
+
+-- As the building's Service area section (customTriboelectricScrubber, sectionServiceArea);
+-- setting.range(view, class) gives min, max.
+local function RangeSection(window, site, view, class, setting)
+	local min, max = setting.range(view, class)
+	local section = InfopanelSection:new({
+		Title = T(994862568830, "Service area"),
+		TitleRight = Untranslated(tostring(view[setting.key])),
+		Icon = SECTIONS .. "facility.png",
+		RolloverTitle = Untranslated("Service Area When Built"),
+		RolloverText = Untranslated("Range the building gets when construction completes, in hexes."),
+	}, window, site)
+	local slider = InfopanelSlider:new({
+		OnScroll = function(self, scroll)
+			Params(site)[setting.key] = scroll
+			section:SetTitleRight(Untranslated(tostring(scroll)))
+		end,
+	}, InfopanelSection.__content(section, site), site)
+	slider:SetScrollRange(min, max)
+	slider:SetScroll(view[setting.key])
+end
+
+-- Picker rows open the game's items dialog with the site as its object (see SITE_METHODS).
+local function AddPickerRow(window, site, idx, hint, update)
+	AddRow(window, site, {
+		title_align = "left",
+		hint = hint,
+		update = update,
+		change = function(step, win) if step > 0 then OpenInfopanelItems(site, win, idx) end end,
+	})
+end
+
+-- As the building's trait slots (sectionTraits).
+local function TraitRows(window, site, view)
+	for n = 1, view.max_traits do
+		AddPickerRow(window, site, n, Untranslated("<left_click> Change"), function(self, view)
+			local trait_id = view["trait" .. n]
+			local trait = TraitPresets[trait_id]
+			self:SetIcon(SECTIONS .. "traits.png")
+			self:SetTitle(trait_id == "auto" and T{7421, "Trait: <trait_name>", trait_name = T(669, "Auto")}
+				or trait and T{7421, "Trait: <trait_name>", trait_name = trait.display_name} or T(7422, "Select a Trait"))
+			self:SetRolloverTitle(Untranslated("Trait When Built"))
+			self:SetRolloverText(T(257506711483, "Select a trait that is affected by this building."))
+		end)
+	end
+end
+
+local CROP_SLOTS = 3 -- sectionCrop's slot count
+
+-- As the farm's crop slots (sectionCrop, UICropUpdate).
+local function CropRows(window, site)
+	for n = 1, CROP_SLOTS do
+		AddPickerRow(window, site, n, Untranslated("<left_click> Select crop"), function(self, view)
+			local crop = CropPresets[view.selected_crop[n]]
+			self:SetIcon(crop and crop.icon or "UI/IconsRemaster/Buildings/crops_empty.tga")
+			self.idIcon:SetColumns(2)
+			self:SetTitle(crop and crop.DisplayName or T(6864, "None"))
+			self:SetRolloverTitle(Untranslated("Crop When Built"))
+			self:SetRolloverText(crop and crop.Desc or Untranslated("The farm plants its crops in order, one at a time."))
+		end)
+	end
+end
+
+-- As the building's recipe slots (sectionRecipeProductionBuilding, UIRecipeSlotUpdate).
+local function RecipeRows(window, site, view)
+	for slot, slot_def in ipairs(view.RecipeSlots) do
+		local recipes = view:GetRecipes(slot_def.id)
+		if recipes and next(recipes) then
+			AddPickerRow(window, site, slot, T(342026793024, "<left_click> Select new recipe"), function(self, view)
+				local recipe = ResourceProductionRecipes[view.selected_recipes[slot]]
+				local slot_name = slot_def.display_name
+				self:SetIcon(recipe and ((recipe.Icon or "") ~= "" and recipe.Icon or "UI/IconsRemaster/Meals/meal_placeholder.png")
+					or "UI/InfopanelRemaster/ip_recipe_add.tga")
+				self.idIcon:SetColumns(recipe and 2 or 1)
+				self:SetTitle(recipe and recipe.DisplayName or (slot_name or "") ~= ""
+					and T{195128034728, "Choose <slot_name> recipe", slot_name = slot_name} or T(811000765360, "Choose a recipe"))
+				self:SetRolloverTitle(Untranslated("Recipe When Built"))
+				self:SetRolloverText(recipe and recipe.Description or Untranslated("The building produces its recipes in order."))
+			end)
+		end
+	end
+end
+
+-- As the university's Training row (customMartianUniversity).
+local function SpecializationRow(window, site)
+	AddPickerRow(window, site, 1, Untranslated("<left_click> Change"), function(self, view)
+		local specialization = const.ColonistSpecialization[view.specialization]
+		self:SetIcon(SECTIONS .. "traits.png")
+		self:SetTitle(T(440284296071, "Training"))
+		self:SetTitleRight(specialization and specialization.display_name or T(669, "Auto"))
+		self:SetRolloverTitle(T(240, "Specialization"))
+		self:SetRolloverText(Untranslated("The specialization graduates gain."))
+	end)
+end
+
+M.SECTIONS, M.CROP_SLOTS = SECTIONS, CROP_SLOTS
+M.NotifyRow = NotifyRow
+M.PriorityRow = PriorityRow
+M.ButtonRow = ButtonRow
+M.PolicyRow = PolicyRow
+M.StorageModeRow = StorageModeRow
+M.OvertimeRow = OvertimeRow
+M.ShiftRows = ShiftRows
+M.ResidenceSection = ResidenceSection
+M.RangeSection = RangeSection
+M.TraitRows = TraitRows
+M.CropRows = CropRows
+M.RecipeRows = RecipeRows
+M.SpecializationRow = SpecializationRow

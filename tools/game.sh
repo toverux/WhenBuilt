@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs.
 #   game.sh start | stop | restart | wait [seconds] | load [save] | save [name] | reload | smoke | dismiss | log [grep-pattern] | shot [name] [panel]
-# reload re-runs the Preconfigurer mod's code in place (no restart); reopen the infopanel to see UI changes.
+# reload re-runs the When Built mod's code in place (no restart); reopen the infopanel to see UI changes.
 # dismiss closes message boxes ("Mod Flagged" after a mod Lua error) and story popups, and
 # releases the pause a popup closed by code leaves behind.
 # smoke quick-builds one site per setting family and checks the buildings and copies of them,
@@ -71,7 +71,7 @@ load_save() {
 }
 
 reload() {
-	bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "Preconfigurer") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
+	bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "WhenBuilt") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
 }
 
 save_game() {

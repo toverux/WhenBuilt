@@ -6,7 +6,7 @@ for id, template in sorted_pairs(BuildingTemplates) do
 	if ok and IsValid(site) then
 		count = count + 1
 		local window = XWindow:new({}, terminal.desktop)
-		local built, err = pcall(sectionConstructionSite.PreconfigurerAddSections, window, site)
+		local built, err = pcall(sectionConstructionSite.WhenBuiltAddSections, window, site)
 		if not built then failures[#failures + 1] = id .. ": " .. tostring(err) end
 		window:delete()
 		DoneObject(site)

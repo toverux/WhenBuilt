@@ -30,16 +30,16 @@ local function Configure(station)
 	station:SetResStorageMode("Metals", WANT.metals)
 end
 
-local state = rawget(_G, "PreconfigurerFreight")
+local state = rawget(_G, "WhenBuiltFreight")
 if not state then
 	state = {}
 	local site = PlaceLines(150000, 1, 3)
-	local params = ConstructionSite.PreconfigurerParams(site)
+	local params = ConstructionSite.WhenBuiltParams(site)
 	params.priority, params.ui_working = WANT.priority, WANT.ui_working
 	state.preset = Build(site)
 	state.joined = Build(PlaceLines(300000, 1, 1))
 	state.rebuilt = Build(PlaceLines(450000, 1, 3))
-	rawset(_G, "PreconfigurerFreight", state)
+	rawset(_G, "WhenBuiltFreight", state)
 	return "freight: built"
 end
 
@@ -48,19 +48,19 @@ if not state.acted then
 	state.preset:SetResStorageMode("Metals", WANT.metals)
 	Configure(state.joined)
 	local line = PlaceLines(300000, 2, 1)
-	ConstructionSite.PreconfigurerParams(line).notify = true
+	ConstructionSite.WhenBuiltParams(line).notify = true
 	Build(line)
 	Configure(state.rebuilt)
 	state.rebuilt:Destroy()
 	local site = state.rebuilt:Rebuild()
 	local group = site.merge_leader.construction_group
-	ConstructionSite.PreconfigurerParams(group[#group]).notify = true
+	ConstructionSite.WhenBuiltParams(group[#group]).notify = true
 	state.rebuilt = Build(site)
 	return "freight: acted"
 end
 
-rawset(_G, "PreconfigurerFreight", nil)
-local notification = FindNotification("PreconfigurerBuilt")
+rawset(_G, "WhenBuiltFreight", nil)
+local notification = FindNotification("WhenBuiltComplete")
 local lines, failed = {}, false
 for _, case in ipairs({ "preset", "joined", "rebuilt" }) do
 	local station = state[case]

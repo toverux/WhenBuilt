@@ -34,7 +34,7 @@ local function PlaceLines(i, case)
 	for line = 1, case.lines do
 		site = g_Classes[case[1]]:PlaceConstructionSite(UICity, case[1], point(HexToWorld(q, r + 2 * (line - 1))), 0, {})
 	end
-	local params = ConstructionSite.PreconfigurerParams(site)
+	local params = ConstructionSite.WhenBuiltParams(site)
 	for key, value in pairs(case[2]) do params[key] = value end
 	local leader = site.merge_leader
 	leader:Complete(true)
@@ -54,5 +54,5 @@ for i, case in ipairs(cases) do
 	end
 	pending[#pending + 1] = { class = case[1], handle = bld.handle, expect = case[3], notify = case[2].notify }
 end
-rawset(_G, "PreconfigurerSmoke", pending)
+rawset(_G, "WhenBuiltSmoke", pending)
 return #pending .. " buildings placed"

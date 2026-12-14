@@ -8,7 +8,7 @@ local KEYS = { "priority", "ui_working", "active_shift", "closed_shifts", "max_w
 local CLASSES = { "ShiftsBuilding", "Residence", "UIRangeBuilding", "DroneControl", "Dome", "TrainingBuilding",
 	"FarmBase", "RecipeProductionBuilding", "Workplace", "HotelBase", "ShuttleHubBase", "StirlingGeneratorBase", "StorageDepot", "Elevator", "MechanizedDepot" }
 
-local pending = rawget(_G, "PreconfigurerDefaults")
+local pending = rawget(_G, "WhenBuiltDefaults")
 if not pending then
 	pending = {}
 	local i = 0
@@ -19,7 +19,7 @@ if not pending then
 			local dome = template.dome_spot == "Spire" and UICity.labels.Dome[1]
 			local pos = dome and dome:GetPos() or point(100000 + (i % 12) * 40000, 520000 + (i // 12) * 40000)
 			local site = PlaceConstructionSite(UICity, id, pos, 0)
-			local view = site:PreconfigurerView()
+			local view = site:WhenBuiltView()
 			local expected = {}
 			for _, key in ipairs(KEYS) do
 				local value = view[key]
@@ -30,10 +30,10 @@ if not pending then
 			pending[#pending + 1] = { id = id, handle = bld.handle, expected = expected }
 		end
 	end
-	rawset(_G, "PreconfigurerDefaults", pending)
+	rawset(_G, "WhenBuiltDefaults", pending)
 	return "placed " .. #pending
 end
-rawset(_G, "PreconfigurerDefaults", nil)
+rawset(_G, "WhenBuiltDefaults", nil)
 local function same(a, b)
 	if type(a) == "table" and type(b) == "table" then
 		for k = 1, 3 do if (a[k] or false) ~= (b[k] or false) then return false end end

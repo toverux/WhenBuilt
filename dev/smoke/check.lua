@@ -1,9 +1,9 @@
 -- Smoke test, step 2 (run twice by tools/game.sh smoke): compares the buildings with their
 -- expectations, then quick-builds a copy of each from its GetCopyParams, as the Copy button
 -- does; the second run compares the copies. One line per building, "ok" or the mismatches.
-local pending = rawget(_G, "PreconfigurerSmoke")
+local pending = rawget(_G, "WhenBuiltSmoke")
 if not pending then return "FAIL: run place.lua first" end
-local notification = FindNotification("PreconfigurerBuilt")
+local notification = FindNotification("WhenBuiltComplete")
 local lines, failed, copies = {}, false, { copies = true }
 for i, case in ipairs(pending) do
 	local bld = HandleToObject[case.handle]
@@ -36,5 +36,5 @@ if pending.copies and notification and not notification.removed then
 		end
 	end
 end
-rawset(_G, "PreconfigurerSmoke", not pending.copies and copies or nil)
+rawset(_G, "WhenBuiltSmoke", not pending.copies and copies or nil)
 return (failed and "FAIL\n" or "PASS\n") .. table.concat(lines, "\n")

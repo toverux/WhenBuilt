@@ -1,10 +1,10 @@
-# Preconfigurer
+# When Built
 
-A Surviving Mars: Relaunched mod: set a construction site's building settings (priority, shifts, ranges, ...) before it is built, applied on completion; optionally notify when it completes.
+A Surviving Mars: Relaunched mod (id `WhenBuilt`; the repo keeps its old name, Preconfigurer): set a construction site's building settings (priority, shifts, ranges, ...) before it is built, applied on completion; optionally notify when it completes.
 
 ## Layout
 
-- `mod/`: the mod itself (symlinked as `Mods/Preconfigurer`). It adds a "When Built" section to the construction site infopanel whose rows edit `site.copy_params`, which the game applies to the building on completion (`ConstructionSite:Complete`).
+- `mod/`: the mod itself (symlinked as `Mods/WhenBuilt`). It adds a "When Built" section to the construction site infopanel whose rows edit `site.copy_params`, which the game applies to the building on completion (`ConstructionSite:Complete`).
 - `dev/DevBridge/`: dev-only mod running Lua sent by `tools/sm.ts`, and turning on developer mode (`Platform.cheats`: dev menu with Cheats, Editors, Map; console). Never publish it.
 - `tools/sm.ts`: evaluates Lua in the running game. `bun tools/sm.ts '<lua>'`, `-f file.lua`, or `-` for stdin. An expression returns its value; statements need `return`. Exit 1 on a Lua error or no reply.
 - `tools/game.sh`: `start`, `stop` (kills the process), `restart`, `wait` (until the bridge answers), `load [save]` (default `Test.savegame.sav`), `save [name]` (overwrites, default `PreconfigTest`), `reload` (re-runs `mod/` code in place and reopens the infopanel), `smoke`, `dismiss` (closes popups that pause the game), `log [pattern]`, `shot [name] [panel]` (1280x720 JPEG, or with `panel` a crop of the infopanel column; prints its path).
@@ -23,7 +23,7 @@ A Surviving Mars: Relaunched mod: set a construction site's building settings (p
 - A new local mod is discovered only at startup. Enable it from the bridge, which also loads it live: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)` with `d = g_ModManager:GetAllModData(id)[1]`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread.
 - Test saves are throwaway; use cheats freely (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, drones of a deleted hub too (`OrphanDrone` label): a save carrying hundreds of them stalls the game for minutes whenever many buildings complete. Smoke cleans up after itself.
 - Run `game.sh smoke` after a change; add a case to `dev/smoke/place.lua` for a new setting.
-- A new setting is an entry in `SETTINGS` (`mod/Code/Preconfigurer.lua`) plus its row. Read values through the View and run the building class's own methods on it; apply through the setter the building's own UI calls. Copying game logic is the last resort, for values the building sets in `Init`/`GameInit` (a `SETTINGS` `initial`).
+- A new setting is an entry in `SETTINGS` (`mod/Code/Settings.lua`) plus its row (`Rows.lua`). Read values through the View and run the building class's own methods on it; apply through the setter the building's own UI calls. Copying game logic is the last resort, for values the building sets in `Init`/`GameInit` (a `SETTINGS` `initial`).
 - Mod code that wraps a class method must survive both load orders: at startup mods run before classes are built (the built class is a new table, and combined methods like `Init` are the class's own method), while a reload runs after. Wrap once, and reach mutable hooks through the class global. A wrapper first added by a reload reaches subclasses only after a restart.
 - A bridge call that runs a UI action (an item dialog's `action`) can hang the reply; run it in `CreateRealTimeThread` and read the result in a second call.
 - The game log is buffered: a mod's `print` lands only after `FlushLogFile()`.
