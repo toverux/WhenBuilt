@@ -8,7 +8,7 @@
 # smoke quick-builds one site per setting family and checks the buildings and copies of them,
 # then builds the When Built rows for a site of every template, and checks that an untouched
 # site's View matches the building it completes into (dev/smoke/).
-# verify, the check after a game update: tools/buttons.ts, cold restart, fixture, smoke, then the game log since
+# verify, the check after a game update: tools/buttons.ts, tools/strings.ts --check, cold restart, fixture, smoke, then the game log since
 # the start holds no mod failure line and no Lua error through the mod's code (but the one
 # faults.lua injects). Exit 1 on any. errors prints those lines alone.
 # save writes <name>.savegame.sav (default PreconfigTest), overwriting it, and prints the file name.
@@ -145,6 +145,7 @@ mod_errors() {
 verify() {
 	local status=0
 	bun "$HERE/buttons.ts" || status=1
+	bun "$HERE/strings.ts" --check || status=1
 	stop >/dev/null; start >/dev/null
 	wait_bridge
 	fixture

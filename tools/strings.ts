@@ -1,0 +1,198 @@
+#!/usr/bin/env bun
+// The mod's translation files. The mod's strings are T(id, "English") or T{id, "English", ...}
+// in mod/Code/*.lua, ids starting with 594802. A language is mod/Localization/<Language>.csv,
+// in the game's table format (ModTools/game.csv: ID,Text,Translation,VoiceActor,Context).
+//
+//   bun tools/strings.ts <Language>   creates or refreshes that language's file from the code:
+//                                     new strings added untranslated, removed ones dropped, a
+//                                     translation whose English changed cleared. Then registers
+//                                     every language file in mod/metadata.lua and mod/items.lua.
+//   bun tools/strings.ts --check      fails on a duplicate id, and on a language file that is not
+//                                     current or has an untranslated string (tools/game.sh verify).
+//
+// Prints what it did or found; exit 1 on a failure.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const MOD_ID = 'WhenBuilt';
+const ID_PREFIX = '594802';
+// The languages a player can pick: the packs the installed game ships (<game>/Local/<Language>.fpk).
+// A table for another name never loads.
+const LANGUAGES = readdirSync(join(process.env.HOME!, '.local/share/Steam/steamapps/common/Project Spark/Local'))
+    .filter(name => name.endsWith('.fpk'))
+    .map(name => name.slice(0, -'.fpk'.length));
+
+const mod = join(import.meta.dir, '..', 'mod');
+const localization = join(mod, 'Localization');
+
+interface Row {
+    id: string;
+    text: string;
+    translation: string;
+}
+
+function unescapeLua(literal: string): string {
+    return literal.replace(/\\(.)/g, (_, char: string) => ({ n: '\n', t: '\t' })[char] ?? char);
+}
+
+// The mod's strings in code order. Fails on an id used for two different texts.
+function codeStrings(): { strings: Map<string, string>; errors: string[] } {
+    const strings = new Map<string, string>();
+    const errors: string[] = [];
+    const code = join(mod, 'Code');
+    for (const name of readdirSync(code).filter(name => name.endsWith('.lua')).sort()) {
+        const source = readFileSync(join(code, name), 'utf8');
+        for (const match of source.matchAll(/T[({]\s*(\d+)\s*,\s*"((?:[^"\\]|\\.)*)"/g)) {
+            const [, id, literal] = match as unknown as [string, string, string];
+            if (!id.startsWith(ID_PREFIX)) continue;
+            const text = unescapeLua(literal);
+            const known = strings.get(id);
+            if (known !== undefined && known !== text) errors.push(`id ${id} has two texts: "${known}" and "${text}"`);
+            strings.set(id, text);
+        }
+    }
+    return { strings, errors };
+}
+
+function parseCsv(content: string): string[][] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = '';
+    let quoted = false;
+    for (let i = 0; i < content.length; i++) {
+        const char = content[i]!;
+        if (quoted) {
+            if (char === '"' && content[i + 1] === '"') {
+                field += '"';
+                i++;
+            } else if (char === '"') quoted = false;
+            else field += char;
+        } else if (char === '"') quoted = true;
+        else if (char === ',') {
+            row.push(field);
+            field = '';
+        } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && content[i + 1] === '\n') i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+        } else field += char;
+    }
+    if (field !== '' || row.length > 0) rows.push([...row, field]);
+    return rows;
+}
+
+function csvField(value: string): string {
+    return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+function readLanguage(language: string): Row[] {
+    const file = join(localization, `${language}.csv`);
+    if (!existsSync(file)) return [];
+    return parseCsv(readFileSync(file, 'utf8'))
+        .slice(1)
+        .filter(fields => fields[0])
+        .map(([id = '', text = '', translation = '']) => ({ id, text, translation }));
+}
+
+function writeLanguage(language: string, rows: Row[]): void {
+    mkdirSync(localization, { recursive: true });
+    const lines = ['ID,Text,Translation,VoiceActor,Context', ...rows.map(row => [row.id, row.text, row.translation, '', ''].map(csvField).join(','))];
+    writeFileSync(join(localization, `${language}.csv`), `${lines.join('\n')}\n`);
+}
+
+function languageFiles(): string[] {
+    if (!existsSync(localization)) return [];
+    return readdirSync(localization)
+        .filter(name => name.endsWith('.csv'))
+        .map(name => name.slice(0, -'.csv'.length))
+        .sort();
+}
+
+// What a language file lacks against the code, by kind: a count and the first ids.
+function staleness(strings: Map<string, string>, rows: Row[]): string[] {
+    const byId = new Map(rows.map(row => [row.id, row]));
+    const kinds = new Map<string, string[]>();
+    const add = (kind: string, id: string) => kinds.set(kind, [...(kinds.get(kind) ?? []), id]);
+    for (const [id, text] of strings) {
+        const row = byId.get(id);
+        if (!row) add('missing', id);
+        else if (row.text !== text) add('English changed', id);
+        else if (row.translation === '') add('untranslated', id);
+    }
+    for (const row of rows) if (!strings.has(row.id)) add('no longer in the code', row.id);
+    return [...kinds].map(([kind, ids]) => `${ids.length} ${kind} (${ids.slice(0, 3).join(' ')}${ids.length > 3 ? ' ...' : ''})`);
+}
+
+// Lists every language file in metadata.lua's loctables (what the game loads) and as
+// ModItemLocTable entries in items.lua (what the Mod Editor rebuilds loctables from on save).
+function register(languages: string[]): void {
+    const path = (language: string) => `Mod/${MOD_ID}/Localization/${language}.csv`;
+
+    const metadataFile = join(mod, 'metadata.lua');
+    const metadata = readFileSync(metadataFile, 'utf8').replace(/\t'loctables', \{\n(?:\t\t.*\n)*\t\},\n/, '');
+    const loctables = languages.length === 0 ? ''
+        : `\t'loctables', {\n${languages.map(language => `\t\t{ filename = "${path(language)}", language = "${language}" },\n`).join('')}\t},\n`;
+    writeFileSync(metadataFile, metadata.replace(/\}\)\n?$/, `${loctables}})\n`));
+
+    const itemsFile = join(mod, 'items.lua');
+    const items = readFileSync(itemsFile, 'utf8').replace(/\tPlaceObj\('ModItemLocTable'.*\n/g, '');
+    const entries = languages.map(language => `\tPlaceObj('ModItemLocTable', { 'language', "${language}", 'filename', "${path(language)}" }),\n`).join('');
+    writeFileSync(itemsFile, items.replace(/\}\n?$/, `${entries}}\n`));
+}
+
+function refresh(language: string): void {
+    if (!LANGUAGES.includes(language)) {
+        console.log(`not a language the game ships: ${language}\nlanguages: ${LANGUAGES.join(' ')}`);
+        process.exitCode = 1;
+        return;
+    }
+    const { strings, errors } = codeStrings();
+    if (errors.length > 0) {
+        console.log(`FAIL strings\n${errors.join('\n')}`);
+        process.exitCode = 1;
+        return;
+    }
+    const old = new Map(readLanguage(language).map(row => [row.id, row]));
+    let added = 0;
+    let cleared = 0;
+    const rows: Row[] = [];
+    for (const [id, text] of strings) {
+        const previous = old.get(id);
+        if (!previous) added++;
+        else if (previous.text !== text && previous.translation !== '') cleared++;
+        rows.push({ id, text, translation: previous?.text === text ? previous.translation : '' });
+    }
+    const dropped = [...old.keys()].filter(id => !strings.has(id)).length;
+    writeLanguage(language, rows);
+    register(languageFiles());
+    const untranslated = rows.filter(row => row.translation === '').length;
+    console.log(`mod/Localization/${language}.csv: ${rows.length} strings, ${added} added, ${dropped} dropped, `
+        + `${cleared} cleared because their English changed, ${untranslated} to translate`);
+}
+
+function check(): void {
+    const { strings, errors } = codeStrings();
+    const problems = [...errors];
+    for (const language of languageFiles()) {
+        if (!LANGUAGES.includes(language)) problems.push(`mod/Localization/${language}.csv: not a language the game ships`);
+        const stale = staleness(strings, readLanguage(language));
+        if (stale.length > 0) problems.push(`mod/Localization/${language}.csv (run: bun tools/strings.ts ${language}): ${stale.join(', ')}`);
+    }
+    if (problems.length > 0) {
+        console.log(`FAIL strings\n${problems.join('\n')}`);
+        process.exitCode = 1;
+    } else {
+        console.log(`PASS strings: ${strings.size} strings, languages: ${languageFiles().join(' ') || 'none'}`);
+    }
+}
+
+const arg = process.argv[2];
+if (arg === '--check') check();
+else if (arg) refresh(arg);
+else {
+    console.log('usage: bun tools/strings.ts <Language> | --check');
+    process.exitCode = 2;
+}
