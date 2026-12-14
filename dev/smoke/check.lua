@@ -1,0 +1,40 @@
+-- Smoke test, step 2 (run twice by tools/game.sh smoke): compares the buildings with their
+-- expectations, then quick-builds a copy of each from its GetCopyParams, as the Copy button
+-- does; the second run compares the copies. One line per building, "ok" or the mismatches.
+local pending = rawget(_G, "PreconfigurerSmoke")
+if not pending then return "FAIL: run place.lua first" end
+local notification = FindNotification("PreconfigurerBuilt")
+local lines, failed, copies = {}, false, { copies = true }
+for i, case in ipairs(pending) do
+	local bld = HandleToObject[case.handle]
+	local bad = {}
+	for path, want in sorted_pairs(case.expect) do
+		local key, sub = path:match("^([^.]+)%.?(%d*)$")
+		local got = bld[key]
+		if sub ~= "" then got = got and got[tonumber(sub)] end
+		if got ~= want then bad[#bad + 1] = string.format("%s=%s (want %s)", path, tostring(got), tostring(want)) end
+	end
+	if case.notify and not (notification and notification.objects and table.find(notification.objects, bld)) then
+		bad[#bad + 1] = "not in notification"
+	end
+	failed = failed or #bad > 0
+	lines[#lines + 1] = (pending.copies and "copy of " or "") .. case.class .. ": " .. (#bad == 0 and "ok" or table.concat(bad, ", "))
+	if not pending.copies then
+		local site = PlaceConstructionSite(UICity, case.class, point(100000 + i * 45000, 470000), 0)
+		site.copy_params = bld:GetCopyParams()
+		copies[#copies + 1] = { class = case.class, handle = site:Complete(true).handle, expect = case.expect }
+	end
+	DoneObject(bld)
+end
+-- The first run deleted the notified buildings: the notification must have dropped them.
+if pending.copies and notification and not notification.removed then
+	for _, obj in ipairs(notification.objects or empty_table) do
+		if not IsValid(obj) then
+			failed = true
+			lines[#lines + 1] = "notification keeps a deleted building"
+			break
+		end
+	end
+end
+rawset(_G, "PreconfigurerSmoke", not pending.copies and copies or nil)
+return (failed and "FAIL\n" or "PASS\n") .. table.concat(lines, "\n")
