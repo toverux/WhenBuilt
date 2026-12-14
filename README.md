@@ -39,6 +39,10 @@ A site placed with the game's Copy button starts with the copied building's sett
 
 Built for game revision 411514. A game update can rename something a setting relies on. When that happens, the mod turns that one setting off, says so in the When Built section, and keeps the rest working.
 
+## Removing the mod
+
+A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, shuttle access and shuttle hub transport mode. The others, such as ranges, crops and dome policies, need the mod and are dropped.
+
 ## Reporting a problem
 
 The mod writes lines starting with `When Built:` to the game log, including one per configured building listing what it applied. The logs are in `%AppData%\Surviving Mars Relaunched\logs\`. Attach the latest one to your report.
