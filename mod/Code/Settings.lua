@@ -66,7 +66,7 @@ local function Settings()
 		{ key = "birth_policy", class = "Dome", row = M.PolicyRow,
 			values = BIRTH_POLICIES, toggle = "CycleBirthPolicy",
 			title = T(8728, "Birth Control Policy"),
-			text = Untranslated("Birth policy the Dome gets when construction completes. Colonists at high comfort will have children if births are allowed."),
+			text = T(594802000032, "Birth policy the Dome gets when construction completes. Colonists at high comfort will have children if births are allowed."),
 			looks = {
 				[BirthPolicy.Enabled] = { "birth_on.png", "ip_sections_on.png", T(8726, "Births are allowed"), "green" },
 				[BirthPolicy.Limited] = { "birth_limit.png", "ip_sections_limit", T(13754, "Births are forbidden when full"), "yellow" },
@@ -75,7 +75,7 @@ local function Settings()
 		{ key = "accept_colonists", class = "Dome", row = M.PolicyRow,
 			toggle = "ToggleAcceptColonists",
 			title = T(364, "Immigration Policy"),
-			text = Untranslated("Whether the Dome accepts new Colonists when construction completes."),
+			text = T(594802000033, "Whether the Dome accepts new Colonists when construction completes."),
 			looks = {
 				[true] = { "accept_colonists_on.png", "ip_sections_on", T(8735, "Accepts Colonists"), "green" },
 				[false] = { "accept_colonists_off.png", "ip_sections_off", T(8736, "Quarantined"), "red" },
@@ -83,7 +83,7 @@ local function Settings()
 		{ key = "allow_work_in_connected", class = "Dome", row = M.PolicyRow,
 			toggle = "ToggleWorkInConnected",
 			title = WorkInConnected,
-			text = Untranslated("Whether residents may work in connected Domes when construction completes."),
+			text = T(594802000034, "Whether residents may work in connected Domes when construction completes."),
 			looks = {
 				[true] = { "work_in_connected_domes_on.png", "ip_sections_on.png", WorkInConnected, "green" },
 				[false] = { "work_in_connected_domes_off.png", "ip_sections_off", WorkInConnected, "red" },
@@ -91,7 +91,7 @@ local function Settings()
 		{ key = "allow_service_in_connected", class = "Dome", row = M.PolicyRow,
 			toggle = "ToggleServiceInConnected",
 			title = ServiceInConnected,
-			text = Untranslated("Whether residents may use services in connected Domes when construction completes."),
+			text = T(594802000035, "Whether residents may use services in connected Domes when construction completes."),
 			looks = {
 				[true] = { "service_in_connected_domes_on.png", "ip_sections_on", ServiceInConnected, "green" },
 				[false] = { "service_in_connected_domes_off.png", "ip_sections_off", ServiceInConnected, "red" },
@@ -126,7 +126,7 @@ local function Settings()
 		{ key = "training_policy", class = "MartianUniversityBase", row = M.PolicyRow,
 			values = { "auto train", "train as needed" }, toggle = "CycleTrainPolicy",
 			title = T(277137283475, "Training Mode"),
-			text = Untranslated("Training mode the University gets when construction completes."),
+			text = T(594802000036, "Training mode the University gets when construction completes."),
 			looks = {
 				["auto train"] = { "train.png", "ip_sections_on.png", T(897843150643, "Train specialists continuously"), "green" },
 				["train as needed"] = { "train_as_needed.png", "ip_sections_limit.png", T(657118553938, "Train specialists when needed"), "yellow" },

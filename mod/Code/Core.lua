@@ -283,8 +283,8 @@ if not NotificationPresets[M.NOTIFICATION] then
 	M.Guard("notification preset", PlaceObj, 'NotificationPreset', {
 		id = M.NOTIFICATION,
 		group = "Default",
-		Title = Untranslated("Construction Complete"),
-		ItemText = Untranslated("<DisplayName>"),
+		Title = T(594802000001, "Construction Complete"),
+		ItemText = T(594802000002, "<DisplayName>"),
 		Image = M.IMAGES .. "notification.png",
 		FxAction = "UINotification",
 		Expiration = 60000,

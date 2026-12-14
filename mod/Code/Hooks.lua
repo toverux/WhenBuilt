@@ -10,15 +10,15 @@ local function AddSections(window, site)
 	local view, _, class = View(site)
 	if not view then return end
 	local section = InfopanelSection:new({
-		Title = Untranslated("When Built"),
+		Title = T(594802000003, "When Built"),
 		Icon = M.IMAGES .. "when_built.png",
 		ShowRightTitle = false,
-		RolloverTitle = Untranslated("When Built"),
-		RolloverText = Untranslated("Settings the building gets when construction completes. The construction site's own priority and pause buttons only affect construction."),
+		RolloverTitle = T(594802000004, "When Built"),
+		RolloverText = T(594802000005, "Settings the building gets when construction completes. The construction site's own priority and pause buttons only affect construction."),
 	}, window, site)
 	if #M.disabled > 0 then
 		InfopanelText:new({
-			Text = Untranslated(#M.disabled .. " settings are off: this game version changed what they use. The game log lists them."),
+			Text = T{594802000042, "<count> settings are off: this game version changed what they use. The game log lists them.", count = #M.disabled},
 		}, InfopanelSection.__content(section, site), site)
 	end
 	local joins = JoinsBuilt(site)
