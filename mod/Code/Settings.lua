@@ -69,7 +69,7 @@ local function Settings()
 			text = T(594802000032, "Birth policy the Dome gets when construction completes. Colonists at high comfort will have children if births are allowed."),
 			looks = {
 				[BirthPolicy.Enabled] = { "birth_on.png", "ip_sections_on.png", T(8726, "Births are allowed"), "green" },
-				[BirthPolicy.Limited] = { "birth_limit.png", "ip_sections_limit", T(13754, "Births are forbidden when full"), "yellow" },
+				[BirthPolicy.Limited] = { "birth_limit.png", "ip_sections_limit.png", T(13754, "Births are forbidden when full"), "yellow" },
 				[BirthPolicy.Forbidden] = { "birth_off.png", "ip_sections_off.png", T(8727, "Births are forbidden"), "red" },
 			} },
 		{ key = "accept_colonists", class = "Dome", row = M.PolicyRow,
@@ -77,8 +77,8 @@ local function Settings()
 			title = T(364, "Immigration Policy"),
 			text = T(594802000033, "Whether the Dome accepts new Colonists when construction completes."),
 			looks = {
-				[true] = { "accept_colonists_on.png", "ip_sections_on", T(8735, "Accepts Colonists"), "green" },
-				[false] = { "accept_colonists_off.png", "ip_sections_off", T(8736, "Quarantined"), "red" },
+				[true] = { "accept_colonists_on.png", "ip_sections_on.png", T(8735, "Accepts Colonists"), "green" },
+				[false] = { "accept_colonists_off.png", "ip_sections_off.png", T(8736, "Quarantined"), "red" },
 			} },
 		{ key = "allow_work_in_connected", class = "Dome", row = M.PolicyRow,
 			toggle = "ToggleWorkInConnected",
@@ -86,15 +86,15 @@ local function Settings()
 			text = T(594802000034, "Whether residents may work in connected Domes when construction completes."),
 			looks = {
 				[true] = { "work_in_connected_domes_on.png", "ip_sections_on.png", WorkInConnected, "green" },
-				[false] = { "work_in_connected_domes_off.png", "ip_sections_off", WorkInConnected, "red" },
+				[false] = { "work_in_connected_domes_off.png", "ip_sections_off.png", WorkInConnected, "red" },
 			} },
 		{ key = "allow_service_in_connected", class = "Dome", row = M.PolicyRow,
 			toggle = "ToggleServiceInConnected",
 			title = ServiceInConnected,
 			text = T(594802000035, "Whether residents may use services in connected Domes when construction completes."),
 			looks = {
-				[true] = { "service_in_connected_domes_on.png", "ip_sections_on", ServiceInConnected, "green" },
-				[false] = { "service_in_connected_domes_off.png", "ip_sections_off", ServiceInConnected, "red" },
+				[true] = { "service_in_connected_domes_on.png", "ip_sections_on.png", ServiceInConnected, "green" },
+				[false] = { "service_in_connected_domes_off.png", "ip_sections_off.png", ServiceInConnected, "red" },
 			} },
 		{ key = "trait1", class = SCHOOLS, row = M.TraitRows, needs = { "GetInfopanelSelectorItems", "SetTrait" } },
 		{ key = "trait2", class = SCHOOLS },

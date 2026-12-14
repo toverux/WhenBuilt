@@ -7,7 +7,7 @@ local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
 -- Each setting's rows are built on their own: one failing leaves the others.
 local function AddSections(window, site)
-	local view, _, class = View(site)
+	local view, class = View(site)
 	if not view then return end
 	local section = InfopanelSection:new({
 		Title = T(594802000003, "When Built"),
@@ -48,7 +48,7 @@ end
 
 local SITE_METHODS = {
 	GetInfopanelSelectorItems = function(site, dataset, list)
-		local view, _, class = View(site)
+		local view, class = View(site)
 		if not view or not class.GetInfopanelSelectorItems then return empty_table end
 		return class.GetInfopanelSelectorItems(view, dataset, list)
 	end,

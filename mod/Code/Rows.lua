@@ -5,9 +5,6 @@
 local M = WhenBuilt
 local View, Params, Get, NextValue, SlotsClosedAfterToggle = M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
 
--- Row builders take (window, site, view, class, setting) and draw like the building's own
--- infopanel controls, named beside each.
-
 local SECTIONS = "UI/IconsRemaster/Sections/"
 local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
 
@@ -69,6 +66,10 @@ end
 
 local function YesNo(value)
 	return value and T(1138, "Yes") or T(1139, "No")
+end
+
+local function OnOff(value)
+	return value and T(471481748053, "On") or T(561095844673, "Off")
 end
 
 -- A callback guarded under the row being built.
@@ -148,8 +149,7 @@ local function ButtonRow(window, site, view, class, setting)
 		hint = T(594802000012, "<left_click> Toggle"),
 		update = function(self, view)
 			local value = view[setting.key]
-			local status = button.status and view["Get" .. button.status](view)
-				or value and T(471481748053, "On") or T(561095844673, "Off")
+			local status = button.status and view["Get" .. button.status](view) or OnOff(value)
 			self:SetIcon(vanilla and vanilla.Icon or "")
 			self:SetRolloverTitle(button.title or vanilla.RolloverTitle)
 			self:SetRolloverText(T{button.text or vanilla.RolloverText, [button.status or ""] = status, [setting.key] = value})
@@ -213,7 +213,7 @@ local function OvertimeRow(window, site, view, class, setting)
 			self.idIcon:SetColumn(1)
 			self.idIcon:SetRow(on and 2 or 1)
 			self:SetTitle(T(701688904107, "Heavy Workload"))
-			self:SetTitleRight(forbidden and T(8884, "Forbidden") or on and T(471481748053, "On") or T(561095844673, "Off"))
+			self:SetTitleRight(forbidden and T(8884, "Forbidden") or OnOff(on))
 			self:SetRolloverTitle(T(701688904107, "Heavy Workload"))
 			self:SetRolloverText(T(594802000017, "Working on a <em>Heavy Workload</em> increases worker performance but inflicts <em>Sanity</em> and <em>Health</em> penalties on them."))
 		end,
@@ -497,7 +497,7 @@ local function SpecializationRow(window, site)
 	end)
 end
 
-M.SECTIONS, M.CROP_SLOTS = SECTIONS, CROP_SLOTS
+M.CROP_SLOTS = CROP_SLOTS
 M.NotifyRow = NotifyRow
 M.PriorityRow = PriorityRow
 M.ButtonRow = ButtonRow

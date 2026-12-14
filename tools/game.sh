@@ -1,21 +1,8 @@
 #!/usr/bin/env bash
-# Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs.
-#   game.sh start | stop | restart | wait [seconds] | load [save] | save [name] | reload | fixture | smoke | verify | errors | dismiss | log [grep-pattern] | shot [name] [panel]
-# reload re-runs the When Built mod's code in place (no restart); reopen the infopanel to see UI changes.
+# Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs; the commands
+# are described in AGENTS.md (tools/game.sh) and the usage line at the bottom.
 # dismiss closes message boxes ("Mod Flagged" after a mod Lua error) and story popups, and
 # releases the pause a popup closed by code leaves behind.
-# fixture starts a new game on a fixed landing site and seed, with a dome: what smoke needs.
-# smoke quick-builds one site per setting family and checks the buildings and copies of them,
-# then builds the When Built rows for a site of every template, and checks that an untouched
-# site's View matches the building it completes into (dev/smoke/).
-# verify, the check after a game update: tools/buttons.ts, tools/strings.ts --check, cold restart, fixture, smoke, then the game log since
-# the start holds no mod failure line and no Lua error through the mod's code (but the one
-# faults.lua injects). Exit 1 on any. errors prints those lines alone.
-# save writes <name>.savegame.sav (default PreconfigTest), overwriting it, and prints the file name.
-# load opens a save (default Test.savegame.sav) and returns once it is in play.
-# shot writes a 1280x720 JPEG of the game window (UI included) and prints its path;
-# with "panel", a crop of the right-hand infopanel column instead (fewer tokens to read).
-# stop kills the process (no save, no settings write): use it only where nothing needs saving.
 set -euo pipefail
 
 APPID=3215050
@@ -58,60 +45,62 @@ log() {
 	if [ -n "${1:-}" ]; then grep -n -E "$1" "$file" || true; else tail -40 "$file"; fi
 }
 
-load_save() {
-	local save="${1:-Test.savegame.sav}" marker="loaded-$(date +%s%N)"
-	bun "$HERE/sm.ts" "CreateRealTimeThread(function() local err = LoadGame(\"$save\") print(\"[DevBridge] $marker\", tostring(err)) FlushLogFile() end)" >/dev/null
-	for _ in $(seq 1 90); do
-		local line; line="$(grep -h "\[DevBridge\] $marker" "$LOGS"/Mars.exe-*.log 2>/dev/null || true)"
+# Waits up to $2 seconds for the "[DevBridge] <marker>" line a real-time thread prints, and
+# prints what follows the marker on it.
+await_marker() {
+	local marker="$1" file; file="$(ls -t "$LOGS"/Mars.exe-*.log | head -1)"
+	for _ in $(seq 1 "$2"); do
+		local line; line="$(grep -h "\[DevBridge\] $marker" "$file" || true)"
 		if [ -n "$line" ]; then
-			local err="${line#*$marker }"; err="${err%%$'\t'*}"
-			[ "$err" = nil ] && { echo loaded; return; }
-			echo "load error: $err" >&2; return 1
+			line="${line#*$marker }"; echo "${line%%$'\t'*}"; return
 		fi
 		sleep 1
 	done
-	echo "load timed out" >&2
 	return 1
+}
+
+load_save() {
+	local save="${1:-Test.savegame.sav}" marker="loaded-$(date +%s%N)"
+	bun "$HERE/sm.ts" "CreateRealTimeThread(function() local err = LoadGame(\"$save\") print(\"[DevBridge] $marker\", tostring(err)) FlushLogFile() end)" >/dev/null
+	local err; err="$(await_marker "$marker" 90)" || { echo "load timed out" >&2; return 1; }
+	[ "$err" = nil ] && { echo loaded; return; }
+	echo "load error: $err" >&2; return 1
 }
 
 reload() {
 	bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "WhenBuilt") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
 }
 
+# Prints the save's file name.
 save_game() {
 	local name="${1:-PreconfigTest}" marker="saved-$(date +%s%N)"
 	bun "$HERE/sm.ts" "CreateRealTimeThread(function() local err, file = SaveGame(\"$name\", { savename = \"$name.savegame.sav\", silent = true }) print(\"[DevBridge] $marker\", tostring(err), tostring(file)) FlushLogFile() end)" >/dev/null
-	for _ in $(seq 1 60); do
-		local line; line="$(grep -h "\[DevBridge\] $marker" "$LOGS"/Mars.exe-*.log 2>/dev/null || true)"
-		if [ -n "$line" ]; then
-			line="${line#*$marker }"; line="${line%%$'\t'*}"
-			local err="${line%% *}" file="${line#* }"
-			[ "$err" = nil ] || [ "$err" = false ] && { echo "$file"; return; }
-			echo "save error: $err" >&2; return 1
-		fi
-		sleep 1
-	done
-	echo "save timed out" >&2
-	return 1
+	local line; line="$(await_marker "$marker" 60)" || { echo "save timed out" >&2; return 1; }
+	local err="${line%% *}" file="${line#* }"
+	[ "$err" = nil ] || [ "$err" = false ] && { echo "$file"; return; }
+	echo "save error: $err" >&2; return 1
 }
 
+# Runs dev/smoke/<step>.lua in the game.
+step() { bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/$1.lua"; }
+
 smoke() {
-	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/place.lua" >/dev/null
+	step place >/dev/null
 	sleep 2
-	local out; out="$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/check.lua")"
+	local out; out="$(step check)"
 	sleep 2
-	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/check.lua")"
-	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua" >/dev/null
+	out+=$'\n'"$(step check)"
+	step freight >/dev/null
 	sleep 2
-	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua" >/dev/null
+	step freight >/dev/null
 	sleep 2
-	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/freight.lua")"
-	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/panels.lua")"
-	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/defaults.lua" >/dev/null
+	out+=$'\n'"$(step freight)"
+	out+=$'\n'"$(step panels)"
+	step defaults >/dev/null
 	sleep 3
-	out+=$'\n'"$(SM_TIMEOUT_MS=30000 bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/defaults.lua")"
-	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/faults.lua")"
-	out+=$'\n'"$(bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/health.lua")"
+	out+=$'\n'"$(SM_TIMEOUT_MS=30000 step defaults)"
+	out+=$'\n'"$(step faults)"
+	out+=$'\n'"$(step health)"
 	printf '%s\n' "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
 	case "$out" in *FAIL*) return 1 ;; esac
 }
@@ -151,9 +140,7 @@ verify() {
 	fixture
 	smoke || status=1
 	local errors; errors="$(mod_errors)"
-	if [ -n "$errors" ]; then printf 'FAIL log
-%s
-' "$errors"; status=1; else echo "PASS log"; fi
+	if [ -n "$errors" ]; then printf 'FAIL log\n%s\n' "$errors"; status=1; else echo "PASS log"; fi
 	return $status
 }
 

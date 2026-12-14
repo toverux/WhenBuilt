@@ -146,7 +146,7 @@ end
 -- (a setting's initial), then template, then class, with modifiers on modifiable properties.
 -- The building class's own methods run on it (item lists, button looks, shift defaults);
 -- a setting's getter (setting.get) answers with the setting.
--- Returns view, template, class; nil for sites of anything but a building.
+-- Returns view, class; nil for sites of anything but a building.
 local function View(site)
 	local template = Template(site)
 	local class = template and BuildingClass(site, template)
@@ -177,7 +177,7 @@ local function View(site)
 		end
 		return value
 	end })
-	return view, template, class
+	return view, class
 end
 
 -- The value after value in the setting's cycle (setting.values, or booleans), step 1 or -1.
