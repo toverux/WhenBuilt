@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs.
-#   game.sh start | stop | restart | wait [seconds] | load [save] | save [name] | reload | smoke | dismiss | log [grep-pattern] | shot [name] [panel]
+#   game.sh start | stop | restart | wait [seconds] | load [save] | save [name] | reload | fixture | smoke | verify | errors | dismiss | log [grep-pattern] | shot [name] [panel]
 # reload re-runs the When Built mod's code in place (no restart); reopen the infopanel to see UI changes.
 # dismiss closes message boxes ("Mod Flagged" after a mod Lua error) and story popups, and
 # releases the pause a popup closed by code leaves behind.
+# fixture starts a new game on a fixed landing site and seed, with a dome: what smoke needs.
 # smoke quick-builds one site per setting family and checks the buildings and copies of them,
 # then builds the When Built rows for a site of every template, and checks that an untouched
 # site's View matches the building it completes into (dev/smoke/).
+# verify, the check after a game update: cold restart, fixture, smoke, then the game log since
+# the start holds no mod failure line and no Lua error through the mod's code (but the one
+# faults.lua injects). Exit 1 on any. errors prints those lines alone.
 # save writes <name>.savegame.sav (default PreconfigTest), overwriting it, and prints the file name.
 # load opens a save (default Test.savegame.sav) and returns once it is in play.
 # shot writes a 1280x720 JPEG of the game window (UI included) and prints its path;
@@ -112,6 +116,45 @@ smoke() {
 	case "$out" in *FAIL*) return 1 ;; esac
 }
 
+fixture() {
+	bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/newgame.lua" >/dev/null
+	local result
+	for _ in $(seq 1 60); do
+		sleep 3
+		result="$(bun "$HERE/sm.ts" 'return tostring(rawget(_G, "WhenBuiltFixture"))' 2>/dev/null || true)"
+		case "$result" in '"true"') echo "fixture ready"; return 0 ;; '"nil"' | '') ;; *) echo "fixture failed: $result" >&2; return 1 ;; esac
+	done
+	echo "fixture timed out" >&2
+	return 1
+}
+
+# Lines of the newest log that report a mod failure: When Built's own, or a [LUA ERROR] whose
+# stack runs through Mod/WhenBuilt/, except faults.lua's injected one.
+mod_errors() {
+	bun "$HERE/sm.ts" 'FlushLogFile() return true' >/dev/null
+	local file; file="$(ls -t "$LOGS"/Mars.exe-*.log | head -1)"
+	awk '
+		/^\[LUA ERROR\]/ { if (head != "" && mod && head !~ /injected/) print head; head = $0; mod = 0; next }
+		head != "" && /Mod\/WhenBuilt\// { mod = 1 }
+		/When Built: .* failed/ && !/injected/ { print }
+		/^$/ { if (head != "" && mod && head !~ /injected/) print head; head = ""; mod = 0 }
+		END { if (head != "" && mod && head !~ /injected/) print head }
+	' "$file"
+}
+
+verify() {
+	stop >/dev/null; start >/dev/null
+	wait_bridge
+	fixture
+	local status=0
+	smoke || status=1
+	local errors; errors="$(mod_errors)"
+	if [ -n "$errors" ]; then printf 'FAIL log
+%s
+' "$errors"; status=1; else echo "PASS log"; fi
+	return $status
+}
+
 dismiss() {
 	bun "$HERE/sm.ts" '
 		local n = 0
@@ -147,9 +190,12 @@ case "${1:-}" in
 	load) load_save "${2:-}" ;;
 	save) save_game "${2:-}" ;;
 	reload) reload ;;
+	fixture) fixture ;;
 	smoke) smoke ;;
+	verify) verify ;;
+	errors) mod_errors ;;
 	dismiss) dismiss ;;
 	log) log "${2:-}" ;;
 	shot) shot "${2:-}" "${3:-}" ;;
-	*) echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload|smoke|dismiss|log [pattern]|shot [name] [panel]" >&2; exit 2 ;;
+	*) echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload|fixture|smoke|verify|errors|dismiss|log [pattern]|shot [name] [panel]" >&2; exit 2 ;;
 esac
