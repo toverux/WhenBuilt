@@ -26,6 +26,7 @@ Bars every change is held to, in a review as much as in the work:
 - `mod/`: the mod (symlinked as `Mods/WhenBuilt`); `metadata.lua` lists its code files in load order, sharing the `WhenBuilt` table.
 - `dev/DevBridge/`: dev-only mod running the Lua `tools/sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console). Never publish it.
 - `dev/smoke/`: the in-game test. `place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths. `health.lua`: fails on a disabled setting or a recorded failure.
+- `dev/release.lua`: the bridge side of `/wb-release`, uploading through the game's Mod Editor.
 - `art/`: the scripts behind every image in `mod/Images/`; read its `AGENTS.md` before changing one. `art/fpk.py` unpacks the game's `.fpk` packs.
 - `docs/adr/`, `docs/solutions/`: decisions and learnings; search them before diagnosing or re-deciding. `docs/agents/cantrips-loop.md`: where the cantrips skills keep specs and tickets.
 - `docs/store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`.
@@ -46,6 +47,7 @@ Outside the repo:
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
 A commit message is a Conventional Commit, scoped by what it touches, scopeless when it spans several: `core` (View, hooks, guards, logging), `rows`, `settings`, `broadcast`, `notify`, `i18n`, `art`, `store`, `smoke`, `bridge`, `tools`, `agents` (agent files, skills, loop config). A README, ADR or solution change is a scopeless `docs:`.
 After a game update: `/wb-game-update`, which only the user can run: ask for it.
+A release (upload to the stores): `/wb-release`, which only the user can run.
 
 ## Glossary
 
