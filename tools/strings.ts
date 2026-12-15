@@ -7,8 +7,10 @@
 //                                     new strings added untranslated, removed ones dropped, a
 //                                     translation whose English changed cleared. Then registers
 //                                     every language file in mod/metadata.lua and mod/items.lua.
-//   bun tools/strings.ts --check      fails on a duplicate id, and on a language file that is not
-//                                     current or has an untranslated string (tools/game.sh verify).
+//   bun tools/strings.ts --check      fails on a duplicate id, on a language file that is not
+//                                     current or has an untranslated string (tools/game.sh verify),
+//                                     and on a game string id (T(id), any other id) the game's Lua
+//                                     source (ModTools/Src) no longer has.
 //
 // Prints what it did or found; exit 1 on a failure.
 
@@ -16,6 +18,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 
 const MOD_ID = 'WhenBuilt';
+const GAME_SOURCE = join(
+  process.env.HOME!,
+  '.local/share/Steam/steamapps/common/Project Spark/ModTools/Src',
+);
 const ID_PREFIX = '594802';
 // The languages a player can pick: the packs the installed game ships
 // (<game>/Local/<Language>.fpk). A table for another name never loads.
@@ -66,6 +72,43 @@ function codeStrings(): { strings: Map<string, string>; errors: string[] } {
   }
 
   return { strings, errors };
+}
+
+// The game string ids the mod's code uses, each with its first use (file:line).
+function codeGameIds(): Map<string, string> {
+  const ids = new Map<string, string>();
+  const code = join(mod, 'Code');
+
+  for (const name of readdirSync(code).filter(name => name.endsWith('.lua')).sort()) {
+    const source = readFileSync(join(code, name), 'utf8');
+
+    for (const match of source.matchAll(/\bT\s*[({]\s*(?:--[^\n]*\n\s*)*(\d+)/g)) {
+      const id = match[1]!;
+
+      if (!id.startsWith(ID_PREFIX) && !ids.has(id)) {
+        ids.set(id, `${name}:${source.slice(0, match.index).split('\n').length}`);
+      }
+    }
+  }
+
+  return ids;
+}
+
+// Every string id the game's Lua source declares (T(id, "...") or T{id, "...", ...}).
+function gameIds(): Set<string> {
+  const ids = new Set<string>();
+
+  for (const path of readdirSync(GAME_SOURCE, { recursive: true }) as string[]) {
+    if (path.endsWith('.lua')) {
+      for (const match of readFileSync(join(GAME_SOURCE, path), 'utf8').matchAll(
+        /\bT\s*[({]\s*(\d+)\s*,/g,
+      )) {
+        ids.add(match[1]!);
+      }
+    }
+  }
+
+  return ids;
 }
 
 function parseCsv(content: string): string[][] {
@@ -255,6 +298,14 @@ function refresh(language: string): void {
 function check(): void {
   const { strings, errors } = codeStrings();
   const problems = [...errors];
+  const game = gameIds();
+  const used = codeGameIds();
+
+  for (const [id, use] of used) {
+    if (!game.has(id)) {
+      problems.push(`mod/Code/${use}: game string ${id} is gone from the game's source`);
+    }
+  }
 
   for (const language of languageFiles()) {
     if (!LANGUAGES.includes(language)) {
@@ -275,7 +326,8 @@ function check(): void {
     process.exitCode = 1;
   } else {
     console.log(
-      `PASS strings: ${strings.size} strings, languages: ${languageFiles().join(' ') || 'none'}`,
+      `PASS strings: ${strings.size} strings, ${used.size} game strings, languages: `
+        + `${languageFiles().join(' ') || 'none'}`,
     );
   }
 }

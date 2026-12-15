@@ -40,6 +40,45 @@ local function Settings()
     return Dome.GetUIServiceInConnectedText()
   end
 
+  -- The rollovers of sectionDome's connected-Domes rows, worded for the DLC's trains.
+  local function WorkInConnectedRollover(view)
+    local status = view:GetUIWorkInConnected()
+
+    return IsDlcAvailable("alan")
+        and T {
+          138447928825, -- Work in connected Domes rollover, trains included, with its status
+          UIWorkInConnected = status,
+        }
+      or T {
+        8888, -- Work in connected Domes rollover, with its status
+        UIWorkInConnected = status,
+      }
+  end
+
+  local function ServiceInConnectedRollover(view)
+    local status = view:GetUIServiceInConnected()
+
+    return IsDlcAvailable("alan")
+        and T {
+          163857473145, -- Services in connected Domes rollover, trains included, with its status
+          UIServiceInConnected = status,
+        }
+      or T {
+        8896, -- Services in connected Domes rollover, with its status
+        UIServiceInConnected = status,
+      }
+  end
+
+  -- customMartianUniversity's Training Mode rollover.
+  local function TrainingRollover(status)
+    return function()
+      return table.concat({
+        T(665135822053), -- Training Mode rollover
+        T { 214232600393, spec = status }, -- Current status:<spec>
+      }, "<newline><left>")
+    end
+  end
+
   local function LifeSupport(view)
     return view.life_support
   end -- sectionDome's condition (ipBuilding).
@@ -81,12 +120,9 @@ local function Settings()
       toggle = "ToggleWorking",
       needs = { "ToggleWorking_Update" },
       button = {
-        title = T(627191661712, "Turn On/Off"),
+        title = T(627191661712), -- Turn On/Off
         status = "UIWorkingStatus",
-        text = T(
-          382329017655,
-          "Buildings that are turned off do not function and never consume Power or resources.<newline><newline>Current status:<right><em><UIWorkingStatus></em>"
-        ),
+        text = T(382329017655), -- Turn On/Off rollover, with its status
       },
     },
     {
@@ -116,12 +152,9 @@ local function Settings()
       toggle = "ToggleTouristOnly",
       needs = { "ToggleTouristOnly_Update" },
       button = {
-        title = T(129927784288, "Tourist Restrictions On/Off"),
+        title = T(129927784288), -- Tourist Restrictions On/Off
         status = "UITouristOnlyStatus",
-        text = T(
-          178777171911,
-          "Buildings that only accept Tourists won't allow other Colonists to take residence.<newline><newline>Accepting:<right><em><UITouristOnlyStatus></em>"
-        ),
+        text = T(178777171911), -- Tourist Restrictions rollover, with its status
       },
     },
     {
@@ -134,12 +167,9 @@ local function Settings()
       toggle = "ToggleTransportMode",
       needs = { "ToggleTransportMode_Update" },
       button = {
-        title = T(11423, "Toggle Transport Mode"),
+        title = T(11423), -- Toggle Transport Mode
         status = "UITransportModeCurrentStatus",
-        text = T(
-          11499,
-          "Set Shuttles from this Hub to transport resources, Colonists or both.<newline><newline>Current status:<right><em><UITransportModeCurrentStatus></em>"
-        ),
+        text = T(11499), -- Transport Mode rollover, with its status
       },
     },
     {
@@ -158,11 +188,8 @@ local function Settings()
       toggle = "ToggleLRTService",
       needs = { "ToggleLRTService_Update" },
       button = {
-        title = T(11254, "Shuttle Access"),
-        text = T(
-          11233,
-          "Storages with forbidden Shuttle Access are never serviced by Shuttles.<newline><newline>Current status:<right><em><on_off(user_include_in_lrt)></em>"
-        ),
+        title = T(11254), -- Shuttle Access
+        text = T(11233), -- Shuttle Access rollover, with its status
       },
     },
     {
@@ -185,29 +212,32 @@ local function Settings()
       broadcast = "DomeBuildings",
       values = BIRTH_POLICIES,
       toggle = "CycleBirthPolicy",
-      title = T(8728, "Birth Control Policy"),
-      text = T(
-        594802000032,
-        "Birth policy the Dome gets when construction completes. Colonists at high comfort will have children if births are allowed."
-      ),
+      title = T(8728), -- Birth Control Policy
       looks = {
         [BirthPolicy.Enabled] = {
           "birth_on.png",
           "ip_sections_on.png",
-          T(8726, "Births are allowed"),
+          T(8726), -- Births are allowed
           "green",
+          T(8729), -- Birth Control Policy rollover, births allowed
         },
         [BirthPolicy.Limited] = {
           "birth_limit.png",
           "ip_sections_limit.png",
-          T(13754, "Births are forbidden when full"),
+          T(13754), -- Births are forbidden when full
           "yellow",
+          T {
+            13763, -- Birth Control Policy rollover, with its status
+            -- What GetBirthDomeStatusText says of a Dome with free living space, as a new one has.
+            BirthDomeStatusText = T(13740), -- Status: births allowed, free living space
+          },
         },
         [BirthPolicy.Forbidden] = {
           "birth_off.png",
           "ip_sections_off.png",
-          T(8727, "Births are forbidden"),
+          T(8727), -- Births are forbidden
           "red",
+          T(8732), -- Birth Control Policy rollover, births forbidden
         },
       },
     },
@@ -218,20 +248,21 @@ local function Settings()
       when = LifeSupport,
       broadcast = "DomeBuildings",
       toggle = "ToggleAcceptColonists",
-      title = T(364, "Immigration Policy"),
-      text = T(594802000033, "Whether the Dome accepts new Colonists when construction completes."),
+      title = T(364), -- Immigration Policy
       looks = {
         [true] = {
           "accept_colonists_on.png",
           "ip_sections_on.png",
-          T(8735, "Accepts Colonists"),
+          T(8735), -- Accepts Colonists
           "green",
+          T(7660), -- Immigration Policy rollover, accepting Colonists
         },
         [false] = {
           "accept_colonists_off.png",
           "ip_sections_off.png",
-          T(8736, "Quarantined"),
+          T(8736), -- Quarantined
           "red",
+          T(365), -- Immigration Policy rollover, quarantined
         },
       },
     },
@@ -242,24 +273,22 @@ local function Settings()
       when = LifeSupport,
       broadcast = "DomeBuildings",
       toggle = "ToggleWorkInConnected",
-      needs = { "GetUIWorkInConnectedText" },
+      needs = { "GetUIWorkInConnectedText", "GetUIWorkInConnected" },
       title = WorkInConnected,
-      text = T(
-        594802000034,
-        "Whether residents may work in connected Domes when construction completes."
-      ),
       looks = {
         [true] = {
           "work_in_connected_domes_on.png",
           "ip_sections_on.png",
           WorkInConnected,
           "green",
+          WorkInConnectedRollover,
         },
         [false] = {
           "work_in_connected_domes_off.png",
           "ip_sections_off.png",
           WorkInConnected,
           "red",
+          WorkInConnectedRollover,
         },
       },
     },
@@ -270,24 +299,22 @@ local function Settings()
       when = LifeSupport,
       broadcast = "DomeBuildings",
       toggle = "ToggleServiceInConnected",
-      needs = { "GetUIServiceInConnectedText" },
+      needs = { "GetUIServiceInConnectedText", "GetUIServiceInConnected" },
       title = ServiceInConnected,
-      text = T(
-        594802000035,
-        "Whether residents may use services in connected Domes when construction completes."
-      ),
       looks = {
         [true] = {
           "service_in_connected_domes_on.png",
           "ip_sections_on.png",
           ServiceInConnected,
           "green",
+          ServiceInConnectedRollover,
         },
         [false] = {
           "service_in_connected_domes_off.png",
           "ip_sections_off.png",
           ServiceInConnected,
           "red",
+          ServiceInConnectedRollover,
         },
       },
     },
@@ -310,6 +337,7 @@ local function Settings()
         "ShowCropSelector",
         "GetCropsAvailable",
         "GetInfopanelSelectorItems",
+        "GetTextNoCropRollover",
         "SetCrop",
       },
       initial = function(view) -- FarmBase:GameInit plants the first available crop.
@@ -357,20 +385,21 @@ local function Settings()
       row = M.PolicyRow,
       values = { "auto train", "train as needed" },
       toggle = "CycleTrainPolicy",
-      title = T(277137283475, "Training Mode"),
-      text = T(594802000036, "Training mode the University gets when construction completes."),
+      title = T(277137283475), -- Training Mode
       looks = {
         ["auto train"] = {
           "train.png",
           "ip_sections_on.png",
-          T(897843150643, "Train specialists continuously"),
+          T(897843150643), -- Train specialists continuously
           "green",
+          TrainingRollover(T(188710739870)), -- Train specialists continuously
         },
         ["train as needed"] = {
           "train_as_needed.png",
           "ip_sections_limit.png",
-          T(657118553938, "Train specialists when needed"),
+          T(657118553938), -- Train specialists when needed
           "yellow",
+          TrainingRollover(T(957753052402)), -- Train specialists when needed
         },
       },
     },
@@ -398,13 +427,14 @@ local function Settings()
         return view.max_workers > 0
       end,
       toggle = "ToggleOvertime",
+      needs = { "GetUIOvertimeForbiddenText" },
     },
     {
       key = "closed_shifts",
       class = "ShiftsBuilding",
       apply = false,
       row = M.ShiftRows,
-      needs = { "IsShiftEnabledByDefault" },
+      needs = { "IsShiftEnabledByDefault", "GetUIWorkshiftsRollover" },
       initial = function(view) -- ShiftsBuilding:GameInit.
         local closed = {}
         for shift = 1, view.max_shifts do

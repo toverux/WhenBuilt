@@ -36,7 +36,7 @@ Outside the repo:
 
 ## Commands
 
-- `mise check`: read-only, no game: Lua format and syntax, the language tables, `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), and `tools/pins.ts` (fails on a game rule Ctrl+click mirrors that the game's source no longer holds). `mise fix` formats the Lua.
+- `mise check`: read-only, no game: Lua format and syntax, the language tables and game string ids (`tools/strings.ts`), `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), and `tools/pins.ts` (fails on a game rule Ctrl+click mirrors that the game's source no longer holds). `mise fix` formats the Lua.
 - `bun tools/sm.ts '<lua>'` (or `-f file.lua`, `-` for stdin): evaluates Lua in the running game; statements need `return`. Exit 1 on a Lua error or no reply.
 - `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload` (re-runs `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke`, `verify` (cold restart, fixture, smoke, `mise check`, a log free of mod errors), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
 - `mise images:optimize`: after an `art/` script rewrites an image.
@@ -78,8 +78,11 @@ The code:
 
 The strings:
 
-- Text the mod shows is `T(id, "English")`, a new one taking the next id after the highest `5948020000xx` in `mod/Code/`; `Untranslated` only for values. A string the game has word for word takes the game's id.
-- English is simple, fluent, active, in the game's words for its concepts: a row name or button title in Title Case, a hint line an imperative after its click tag (`<left_click> Toggle`), a rollover saying what the setting does. No semicolons. A thing keeps one name everywhere; a description stays true at every value. A number joins its unit with U+00A0.
+- Text the mod shows is a `T`; `Untranslated` only for values.
+- A row shows the game's own text wherever the building's control has some: its title, rollover, status line, empty-slot text, tags filled from the View. Find it in the control's section under `<game>/ModTools/Src/` (`Lua/XDef/`).
+- Read game text from the game where it is data: a section class's `Title` or `RolloverText`, the class's text getter run on the View. `WithTags` (`Rows.lua`) fills a read text's tags. Text the game builds inline is `T(id)` or `T{id, tag = value}`, the game's id with no English, and a short comment naming it: the game shows its own wording by id, in the player's language.
+- A mod string is `T(id, "English")`, taking the next id after the highest `5948020000xx` in `mod/Code/`, and only for what the game has no words for: the mod's own concepts (When Built, Notify, Ctrl+click on sites, its failures). It says what the mod does and leaves every game mechanic to the game's text.
+- English is simple, fluent, active, in the game's words for its concepts: a row name or button title in Title Case, a hint line an imperative after its click tag (`<left_click> Toggle`). No semicolons. A thing keeps one name everywhere; a description stays true at every value. A number joins its unit with U+00A0.
 - A `T` string added, reworded or removed reaches every table of `mod/Localization/` in the same change, through the `wb-translate` skill.
 
 ## Save safety

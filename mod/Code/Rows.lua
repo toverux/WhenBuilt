@@ -14,47 +14,41 @@ local OPEN_SLOT = {
   "Icon",
   "UI/Infopanel/colonist_empty.tga",
   "RolloverTitle",
-  T(4218, "Free Work Slot"),
+  T(4218), -- Free Work Slot
   "RolloverText",
-  T(
-    4219,
-    "Free work slot. Unemployed Workers automatically seek jobs within their Dome.<newline><newline><red>Free work slots reduce workplace performance.</red>"
-  ),
+  T(4219), -- Free work slot rollover
   "RolloverHint",
-  T(7529, "<right_click> Close this work slot"),
+  T(7529), -- <right_click> Close this work slot
 }
 local CLOSED_SLOT = {
   "Icon",
   "UI/Infopanel/colonist_closed.tga",
   "RolloverTitle",
-  T(4222, "Closed Work Slot"),
+  T(4222), -- Closed Work Slot
   "RolloverText",
-  T(
-    4223,
-    "This work slot is closed. Workers will never occupy it.<newline><newline><red>Closed work slots reduce workplace performance.</red>"
-  ),
+  T(4223), -- Closed work slot rollover
   "RolloverHint",
-  T(7530, "<right_click> Open this work slot"),
+  T(7530), -- <right_click> Open this work slot
 }
 local OPEN_HOME = {
   "Icon",
   "UI/Infopanel/colonist_empty.png",
   "RolloverTitle",
-  T(3976, "Free slot"),
+  T(3976), -- Free slot
   "RolloverText",
-  T(4175, "A free Residential slot."),
+  T(4175), -- Free residential slot rollover
   "RolloverHint",
-  T(8988, "<right_click> Close this residential slot"),
+  T(8988), -- <right_click> Close this residential slot
 }
 local CLOSED_HOME = {
   "Icon",
   "UI/Infopanel/colonist_closed.png",
   "RolloverTitle",
-  T(4176, "Closed slot"),
+  T(4176), -- Closed slot
   "RolloverText",
-  T(4177, "This slot is closed. Colonists will never occupy it."),
+  T(4177), -- Closed residential slot rollover
   "RolloverHint",
-  T(8990, "<right_click> Open this residential slot"),
+  T(8990), -- <right_click> Open this residential slot
 }
 
 -- The game's button icons are two-column sprites (idle, rollover) with an upright hex baked in,
@@ -100,11 +94,11 @@ local function SetButtonIcon(row, icon)
 end
 
 local function YesNo(value)
-  return value and T(1138, "Yes") or T(1139, "No")
+  return value and T(1138) or T(1139) -- Yes, No
 end
 
 local function OnOff(value)
-  return value and T(471481748053, "On") or T(561095844673, "Off")
+  return value and T(471481748053) or T(561095844673) -- On, Off
 end
 
 -- Guards a callback under the row being built.
@@ -112,10 +106,17 @@ local function Guarded(phase, fn)
   return M.Guarded(phase .. " " .. (M.row_context or "row"), fn)
 end
 
--- Takes a dome text getter or a text.
-local function Text(text)
+-- A text (a T object) with its tags filled by params, wrapped by id: around a T object, the
+-- rollover's context, the site, would fill them.
+local function WithTags(text, params)
+  params[1], params[2] = TGetID(text), TDevModeGetEnglishText(text)
+  return T(params)
+end
+
+-- Takes a text, or a function of the View returning one.
+local function Text(text, view)
   if type(text) == "function" then
-    return text()
+    return text(view)
   end
   return text
 end
@@ -244,13 +245,12 @@ local function PriorityRow(window, site, view, class, setting)
             or "urgent_priority.png"
           )
       )
-      self:SetTitle(T(172, "Priority"))
+      self:SetTitle(T(172)) -- Priority
       self:SetTitleRight(name)
       self:SetRolloverTitle(T(594802000011, "Priority When Built"))
       self:SetRolloverText(T {
-        594802000043,
-        "Priority affects how often Drones service the building and which buildings stop first when a grid runs short.<newline><newline>Priority when built:<right><em><name></em>",
-        name = name,
+        370449987367, -- Priority rollover, with the priority
+        UIPriority = name,
       })
     end,
   })
@@ -259,9 +259,8 @@ end
 -- A building's top-bar toggle button (InfopanelButton) as a row: the button's own class gives its
 -- static look (setting.button.class), its OnContextUpdate and the building's <toggle>_Update its
 -- state. setting.button.status names the status getter (Get<status>) shown on the right, else
--- On/Off. The rollover gets the status and the value as parameters, its text by id in table form
--- (T{id, text, ...}): around a T object the row's context, the site, would fill the tags. The row
--- wraps it last, as <toggle>_Update may replace it.
+-- On/Off. The rollover gets the status and the value as parameters (WithTags), wrapped last, as
+-- <toggle>_Update may replace it.
 local function ButtonRow(window, site, view, class, setting)
   local button = setting.button
   local vanilla = button.class and g_Classes[button.class]
@@ -286,12 +285,10 @@ local function ButtonRow(window, site, view, class, setting)
       end
 
       local text = self:GetRolloverText()
-      self:SetRolloverText(T {
-        TGetID(text),
-        TDevModeGetEnglishText(text),
+      self:SetRolloverText(WithTags(text, {
         [button.status or ""] = status,
         [setting.key] = value,
-      })
+      }))
       SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
       self:SetRolloverHint(T(594802000013, "<left_click> Toggle"))
       self:SetTitle(self:GetRolloverTitle())
@@ -301,7 +298,8 @@ local function ButtonRow(window, site, view, class, setting)
 end
 
 -- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] = { icon, back,
--- title, color }, setting.title and setting.text its rollover.
+-- title, color, text }, setting.title and the look's text its rollover. A title or text may be a
+-- function of the View.
 local function PolicyRow(window, site, view, class, setting)
   AddCycleRow(window, site, setting, {
     hint = T(594802000014, "<left_click> Change"),
@@ -309,10 +307,10 @@ local function PolicyRow(window, site, view, class, setting)
       local look = setting.looks[view[setting.key]]
       self:SetIcon(SECTIONS .. look[1])
       self:SetIconBack(SECTIONS .. look[2])
-      self:SetTitle(Text(look[3]))
+      self:SetTitle(Text(look[3], view))
       self:SetRolloverImageColor(look[4], true)
-      self:SetRolloverTitle(Text(setting.title))
-      self:SetRolloverText(setting.text)
+      self:SetRolloverTitle(Text(setting.title, view))
+      self:SetRolloverText(Text(look[5], view))
     end,
   })
 end
@@ -351,15 +349,16 @@ local function OvertimeRow(window, site, view, class, setting)
       self.idIcon:SetRows(2)
       self.idIcon:SetColumn(1)
       self.idIcon:SetRow(on and 2 or 1)
-      self:SetTitle(T(701688904107, "Heavy Workload"))
-      self:SetTitleRight(forbidden and T(8884, "Forbidden") or OnOff(on))
-      self:SetRolloverTitle(T(701688904107, "Heavy Workload"))
-      self:SetRolloverText(
-        T(
-          594802000017,
-          "Working on a <em>Heavy Workload</em> increases worker performance but inflicts <em>Sanity</em> and <em>Health</em> penalties on them."
-        )
-      )
+      self:SetTitle(T(701688904107)) -- Heavy Workload
+      local status = forbidden and T(8884) or OnOff(on) -- Forbidden
+
+      self:SetTitleRight(status)
+      self:SetRolloverTitle(T(701688904107)) -- Heavy Workload
+      self:SetRolloverText(T {
+        435300397929, -- Heavy Workload rollover, with its status
+        UIOvertimeText = status,
+        UIOvertimeForbiddenText = view:GetUIOvertimeForbiddenText(),
+      })
     end,
     change = function(step)
       if step > 0 and not ActiveLaws.Policy_HeavyWorkload_Protection then
@@ -532,28 +531,17 @@ local function ShiftRows(window, site, view, class, setting)
         local state = ShiftState(view, shift)
         local single_shift = view.active_shift > 0
 
+        -- The game's shift rows have no rollover: the row shows its Work Shifts title's.
         self:SetRolloverTitle(ShiftNames[shift])
-        self:SetRolloverText(
-          single_shift
-              and T(
-                594802000039,
-                "The shift this single-shift building works when construction completes."
-              )
-            or slots_key and T(
-              594802000040,
-              "Which work shifts run when construction completes. Right-click a slot to close or open it."
-            )
-            or T(594802000041, "Which work shifts run when construction completes.")
-        )
+        self:SetRolloverText(view:GetUIWorkshiftsRollover())
 
         if state == "closed" then
           self:SetIcon(SECTIONS .. "workshifts_stop.tga")
           self:SetTitle(
-            workplace and single_shift and T(130, "N/A")
-              or slots_key and T(7359, "Stopped Work Shift")
+            workplace and single_shift and T(130) -- N/A
+              or slots_key and T(7359) -- Stopped Work Shift
               or T {
-                6771,
-                "<red>OFF</red>",
+                6771, -- OFF
                 red = TLookupTag("<infopanel_red>"),
                 ["/red"] = TLookupTag("</infopanel_red>"),
               }
@@ -561,8 +549,7 @@ local function ShiftRows(window, site, view, class, setting)
         else
           self:SetIcon(SECTIONS .. "workshifts_active.tga")
           self:SetTitle(slots_key and "" or T {
-            6772,
-            "<green>ON</green>",
+            6772, -- ON
             green = TLookupTag("<infopanel_green>"),
             ["/green"] = TLookupTag("</infopanel_green>"),
           })
@@ -620,14 +607,10 @@ local function ResidenceSection(window, site, view, class, setting)
   local capacity = view.capacity
 
   local section = InfopanelSection:new({
-    Title = T(702480492408, "Residents"),
+    Title = sectionResidence.Title,
     Icon = SECTIONS .. "colonist.png",
     TitleHAlign = "stretch",
-    RolloverTitle = T(594802000019, "Residents When Built"),
-    RolloverText = T(
-      594802000020,
-      "Residential slots open when construction completes. Right-click a slot to close or open it."
-    ),
+    RolloverText = sectionResidence.RolloverText,
   }, window, site)
 
   local list = XWindow:new(
@@ -665,26 +648,95 @@ local function ResidenceSection(window, site, view, class, setting)
   section:OnContextUpdate(site)
 end
 
--- As the building's Service area section (customTriboelectricScrubber, sectionServiceArea);
--- setting.range(view, class) gives min, max.
+-- The construction sites a hub built from site would serve at range: those within it
+-- (DroneNode:IsInWorkRange) it connects to, switched on with nothing left to clear (auto_connect,
+-- DroneControl's ConnectTaskRequesters), a group by its leader once any member is
+-- (ConstructionSite:AddCommandCenter).
+local function SitesInRange(site, range)
+  local sites, seen = {}, {}
+  for _, label in ipairs { "ConstructionSite", "ConstructionSiteWithHeightSurfaces" } do
+    for _, other in ipairs(UICity.labels[label] or empty_table) do
+      local leader = other.construction_group and other.construction_group[1] or other
+      if
+        other ~= site
+        and other.auto_connect
+        and not seen[leader]
+        and HexAxialDistance(site, other) <= range
+      then
+        seen[leader] = true
+        sites[#sites + 1] = leader
+      end
+    end
+  end
+  return sites
+end
+
+-- The game's range sections, by the building class they show on: { class, section }, section
+-- holding Title and RolloverText: the game's section class by name, or a table. The last entry is
+-- for a range section only the mod knows of.
+local RANGE_SECTIONS = {
+  { "TriboelectricScrubberBase", "customTriboelectricScrubber" },
+  { "SubsurfaceHeaterBase", "customSubsurfaceHeater" },
+  { "DroneControl", "sectionServiceArea" },
+  { -- sectionVegetationPlant builds its section inline.
+    "ForestationPlantBase",
+    {
+      Title = T(11942), -- Plantation area
+      RolloverText = T(11941), -- Plantation area rollover, with its range
+    },
+  },
+  {
+    false,
+    {
+      Title = T(994862568830), -- Service area
+      RolloverText = T(
+        594802000022,
+        "Range the building gets when construction completes, in hexes."
+      ),
+    },
+  },
+}
+
+-- As the building's range section (RANGE_SECTIONS); setting.range(view, class) gives min, max.
 local function RangeSection(window, site, view, class, setting)
   local min, max = setting.range(view, class)
+  local game
+  for _, entry in ipairs(RANGE_SECTIONS) do
+    game = (not entry[1] or IsKindOf(class, entry[1])) and entry[2]
+    if type(game) == "string" then
+      game = g_Classes[game] -- A game section class gone in an update leaves the next entry's.
+    end
+    if game then
+      break
+    end
+  end
 
+  local guard = "rollover " .. (M.row_context or "row")
   local section = InfopanelSection:new({
-    Title = T(994862568830, "Service area"),
+    Title = game.Title,
     TitleRight = Untranslated(tostring(view[setting.key])),
     Icon = SECTIONS .. "facility.png",
-    RolloverTitle = T(594802000021, "Service Area When Built"),
-    RolloverText = T(
-      594802000022,
-      "Range the building gets when construction completes, in hexes."
-    ),
+    -- Built when shown, as the game's tags are: the sites in a hub's range change meanwhile.
+    GetRolloverText = function()
+      local ok, text = M.Guard(guard, function()
+        local view = View(site)
+        local range = view[setting.key]
+
+        return WithTags(game.RolloverText, {
+          SelectionRadiusScale = range,
+          ChargeTime = view.GetChargeTime and view:GetChargeTime(),
+          constructions = IsKindOf(class, "DroneControl") and SitesInRange(site, range),
+        })
+      end)
+      return ok and text or ""
+    end,
   }, window, site)
 
   local slider = InfopanelSlider:new({
     OnScroll = Guarded("scroll", function(self, scroll)
       Params(site)[setting.key] = scroll
       section:SetTitleRight(Untranslated(tostring(scroll)))
+      XUpdateRolloverWindow(section)
     end),
     -- The game's handler steps the property named by BindTo, which this slider has none of.
 
@@ -723,13 +775,11 @@ local function TraitRows(window, site, view)
   for n = 1, view.max_traits do
     AddPickerRow(window, site, n, {
       hint = T {
-        988789013053,
-        "<left_click> Change<newline><em>Ctrl + <left_click> on trait</em> Select in all <display_name_pl>",
+        988789013053, -- Trait hint: Change, Ctrl+click Select in all
         display_name_pl = plural,
       },
       hint_gamepad = T {
-        958322390788,
-        "<ButtonA> Change<newline><em><ButtonX> on trait</em> Select in all <display_name_pl>",
+        958322390788, -- Trait hint, gamepad
         display_name_pl = plural,
       },
       update = function(self, view)
@@ -738,12 +788,12 @@ local function TraitRows(window, site, view)
 
         self:SetIcon(SECTIONS .. "traits.png")
         self:SetTitle(
-          trait_id == "auto" and T { 7421, "Trait: <trait_name>", trait_name = T(669, "Auto") }
-            or trait and T { 7421, "Trait: <trait_name>", trait_name = trait.display_name }
-            or T(7422, "Select a Trait")
+          trait_id == "auto" and T { 7421, trait_name = T(669) } -- Trait: <trait_name>, Auto
+            or trait and T { 7421, trait_name = trait.display_name } -- Trait: <trait_name>
+            or T(7422) -- Select a Trait
         )
         self:SetRolloverTitle(T(594802000024, "Trait When Built"))
-        self:SetRolloverText(T(257506711483, "Select a trait that is affected by this building."))
+        self:SetRolloverText(T(257506711483)) -- Trait rollover
       end,
     })
   end
@@ -758,13 +808,11 @@ local function CropRows(window, site)
   for n = 1, CROP_SLOTS do
     AddPickerRow(window, site, n, {
       hint = T {
-        369967558050,
-        "<left_click> Select new crop<newline><em>Ctrl + <left_click> on crop</em> Select in all <display_name_pl>",
+        369967558050, -- Crop hint: Select new crop, Ctrl+click Select in all
         display_name_pl = plural,
       },
       hint_gamepad = T {
-        764818637741,
-        "<ButtonA> Select new crop<newline><em><ButtonX> on crop</em> Select in all <display_name_pl>",
+        764818637741, -- Crop hint, gamepad
         display_name_pl = plural,
       },
       update = function(self, view)
@@ -772,15 +820,47 @@ local function CropRows(window, site)
 
         self:SetIcon(crop and crop.icon or "UI/IconsRemaster/Buildings/crops_empty.tga")
         self.idIcon:SetColumns(2)
-        self:SetTitle(crop and crop.DisplayName or T(6864, "None"))
+        self:SetTitle(crop and crop.DisplayName or T(6864)) -- None
         self:SetRolloverTitle(T(594802000026, "Crop When Built"))
-        self:SetRolloverText(
-          crop and crop.Desc
-            or T(594802000027, "The farm plants its crops in order, one at a time.")
-        )
+        self:SetRolloverText(crop and crop.Desc or view:GetTextNoCropRollover())
       end,
     })
   end
+end
+
+-- A recipe slot's rollover, as UIRecipeSlotUpdate's GetRolloverText builds it, without the lines
+-- of a running building (time remaining, paused).
+local function RecipeRollover(view, recipe)
+  local function resources(entries, amount)
+    local list = {}
+    for _, entry in ipairs(entries) do
+      list[#list + 1] = Untranslated {
+        " <resource(amount, res)>",
+        amount = amount(entry.amount),
+        res = entry.resource,
+      }
+    end
+    return TList(list, " ")
+  end
+
+  local texts = {}
+  if next(recipe.InputResources) then
+    texts[#texts + 1] = T {
+      139326175734, -- Input <input>
+      input = resources(recipe.InputResources, function(amount)
+        return amount
+      end),
+    }
+  end
+  if next(recipe.OutputResources) then
+    texts[#texts + 1] = T {
+      271407445811, -- Output <output>
+      output = resources(recipe.OutputResources, function(amount)
+        return view:GetRecipeOutputAmount(amount)
+      end),
+    }
+  end
+  return table.concat(texts, "\n<left>")
 end
 
 -- As the building's recipe slots (sectionRecipeProductionBuilding, UIRecipeSlotUpdate).
@@ -790,8 +870,8 @@ local function RecipeRows(window, site, view)
 
     if recipes and next(recipes) then
       AddPickerRow(window, site, slot, {
-        hint = T(342026793024, "<left_click> Select new recipe"),
-        hint_gamepad = T(472674965919, "<ButtonA> Select new recipe"),
+        hint = T(342026793024), -- <left_click> Select new recipe
+        hint_gamepad = T(472674965919), -- <ButtonA> Select new recipe
         update = function(self, view)
           local recipe = ResourceProductionRecipes[view.selected_recipes[slot]]
           local slot_name = slot_def.display_name
@@ -801,15 +881,12 @@ local function RecipeRows(window, site, view)
           self:SetIcon(recipe and icon or "UI/InfopanelRemaster/ip_recipe_add.tga")
           self.idIcon:SetColumns(recipe and 2 or 1)
           self:SetTitle(recipe and recipe.DisplayName or (slot_name or "") ~= "" and T {
-            195128034728,
-            "Choose <slot_name> recipe",
+            195128034728, -- Choose <slot_name> recipe
             slot_name = slot_name,
-          } or T(811000765360, "Choose a recipe"))
+          } or T(811000765360)) -- Choose a recipe
           self:SetRolloverTitle(T(594802000028, "Recipe When Built"))
-          self:SetRolloverText(
-            recipe and recipe.Description
-              or T(594802000029, "The building produces its recipes in order.")
-          )
+          -- 852150819594: Select a recipe to produce.
+          self:SetRolloverText(recipe and RecipeRollover(view, recipe) or T(852150819594))
         end,
       })
     end
@@ -819,22 +896,18 @@ end
 -- As the university's Training row (customMartianUniversity).
 local function SpecializationRow(window, site)
   AddPickerRow(window, site, 1, {
-    hint = T(
-      703125928773,
-      "<left_click> Select specialization<newline><em>Ctrl + <left_click> on specialization</em> Select in all Universities"
-    ),
-    hint_gamepad = T(
-      896744390747,
-      "<ButtonA> Select specialization<newline><em><ButtonX> on specialization</em> Select in all Universities"
-    ),
+    hint = T(703125928773), -- Specialization hint: Select, Ctrl+click Select in all Universities
+    hint_gamepad = T(896744390747), -- Specialization hint, gamepad
     update = function(self, view)
       local specialization = const.ColonistSpecialization[view.specialization]
 
       self:SetIcon(SECTIONS .. "traits.png")
-      self:SetTitle(T(440284296071, "Training"))
-      self:SetTitleRight(specialization and specialization.display_name or T(669, "Auto"))
-      self:SetRolloverTitle(T(240, "Specialization"))
-      self:SetRolloverText(T(594802000031, "The specialization graduates gain."))
+      self:SetTitle(T(440284296071)) -- Training
+      self:SetTitleRight(specialization and specialization.display_name or T(669)) -- Auto
+      self:SetRolloverTitle(T(240)) -- Specialization
+      self:SetRolloverText(
+        T(241) -- Specialization rollover
+      )
     end,
   })
 end
