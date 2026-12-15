@@ -20,3 +20,4 @@ ID,Text,Translation,VoiceActor,Context
 594802000024,Trait When Built,İnşa sonrası bireysel özellik,,
 594802000026,Crop When Built,İnşa sonrası mahsul,,
 594802000028,Recipe When Built,İnşa sonrası tarif,,
+594802000048,Upgrade construction starts when the building is complete.,"Yükseltme inşası, bina tamamlandığında başlar.",,

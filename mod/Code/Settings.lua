@@ -545,6 +545,7 @@ local function Settings()
     {
       key = "queued_upgrades",
       class = "Building",
+      row = M.UpgradeRows,
       needs = {
         "ConstructUpgrade",
         "GetUpgradeTier",
@@ -560,6 +561,10 @@ local function Settings()
         "IsUpgradeOn",
         "CanBuildOnlyOnce",
       },
+      check = function()
+        return type(rawget(_G, "UISetupUpgradeButtonRollover")) ~= "function"
+          and "no UISetupUpgradeButtonRollover"
+      end,
       valid = function(value)
         if type(value) ~= "table" then
           return false

@@ -20,3 +20,4 @@ ID,Text,Translation,VoiceActor,Context
 594802000024,Trait When Built,Черта после постройки,,
 594802000026,Crop When Built,Культура после постройки,,
 594802000028,Recipe When Built,Рецепт после постройки,,
+594802000048,Upgrade construction starts when the building is complete.,"Улучшение начнёт строиться, когда постройка будет готова.",,

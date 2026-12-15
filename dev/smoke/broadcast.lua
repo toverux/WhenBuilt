@@ -1,7 +1,7 @@
 -- Ctrl+click (run twice by tools/game.sh smoke: sites join their building's label in GameInit)
 -- works as the game's own broadcast does: it edits each site of the building, without copying.
--- Two Farm sites, a SecurityStation and a SecurityPostCCP1 site, two MachinePartsFactory sites, two
--- School sites:
+-- Two Farm sites, a SecurityStation and a SecurityPostCCP1 site, two MachinePartsFactory sites, an
+-- ElectronicsFactory site, two School sites:
 --   a row      a Ctrl+click on a Farm's priority sets it on the other Farm, whose own settings
 --              stay; a plain click on the clicked Farm only; the gamepad's Y as Ctrl+click, one
 --              step up; a Ctrl+click on the station's priority skips the post, another building in
@@ -11,6 +11,9 @@
 --              lands on the clicked School and not on the one holding it in another slot.
 --   a shift    a Ctrl+click on a factory's shift 1 closes it on the other factory too, whose other
 --              shifts and closed slots stay.
+--   an upgrade a Ctrl+click on a factory's Factory AI row queues it on both factories and not on an
+--              ElectronicsFactory site, with a hint that toggles and never starts construction; a
+--              second one unqueues it on both.
 
 local state = rawget(_G, "WhenBuiltBroadcast")
 if not state then
@@ -26,13 +29,14 @@ if not state then
     f2 = Place("MachinePartsFactory", 200000, 520000),
     s1 = Place("School", 150000, 570000),
     s2 = Place("School", 200000, 570000),
+    e = Place("ElectronicsFactory", 250000, 520000),
   })
   return "broadcast: placed"
 end
 
 rawset(_G, "WhenBuiltBroadcast", nil)
 local a, b, station, post, f1, f2 = state.a, state.b, state.station, state.post, state.f1, state.f2
-local s1, s2 = state.s1, state.s2
+local s1, s2, e = state.s1, state.s2, state.e
 
 local failures = {}
 local function Expect(ok, text)
@@ -174,6 +178,34 @@ Expect(
   "a trait picked with broadcast landed on a School holding it in another slot"
 )
 
+local AI = "MachinePartsFactory_FactoryAI"
+UIColony:UnlockUpgrade(AI)
+
+local function Queued(site)
+  return Get(site, "queued_upgrades", empty_table)[AI]
+end
+
+local ai_title =
+  TGetID(table.find_value(BuildingTemplates.MachinePartsFactory.upgrades, "id", AI).display_name)
+row, hint = Click(f1, ai_title, true)
+Expect(row, "no Factory AI row on a MachinePartsFactory site")
+Expect(
+  hint and hint:find("Toggle", 1, true) and hint:find("Ctrl", 1, true),
+  "the upgrade row's hint does not say Toggle and Ctrl: " .. tostring(hint)
+)
+Expect(
+  hint and not hint:find("construction", 1, true),
+  "the upgrade row's hint offers the game's construction hint: " .. tostring(hint)
+)
+Expect(Queued(f1) and Queued(f2), "Ctrl+click did not queue Factory AI on both factory sites")
+Expect(Get(e, "queued_upgrades") == nil, "Ctrl+click on an upgrade reached an ElectronicsFactory")
+
+Click(f1, ai_title, true)
+Expect(
+  Get(f1, "queued_upgrades") == nil and Get(f2, "queued_upgrades") == nil,
+  "a second Ctrl+click did not unqueue Factory AI on both factory sites"
+)
+
 DoneObject(a)
 DoneObject(b)
 DoneObject(station)
@@ -182,4 +214,5 @@ DoneObject(f1)
 DoneObject(f2)
 DoneObject(s1)
 DoneObject(s2)
+DoneObject(e)
 return (#failures == 0 and "PASS broadcast" or "FAIL broadcast\n" .. table.concat(failures, "\n"))

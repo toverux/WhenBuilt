@@ -143,7 +143,7 @@ end
 -- (M.Broadcast), as the game's rows do. row.broadcast, as the SETTINGS field: a label to reach
 -- instead, or false for a row that does neither, a picker (its items do it) or a control the game
 -- does not broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines; a
--- row whose update blanks its hint gets none.
+-- row whose update blanks its hint gets none. Returns the row.
 local function AddRow(parent, site, row)
   local broadcasts = row.broadcast ~= false
 
@@ -160,40 +160,41 @@ local function AddRow(parent, site, row)
   -- The game drops these lines on a building built only once, but not on the dome rows.
   local hints = broadcasts and (row.broadcast or not BuiltOnlyOnce(site))
 
-  g_Classes[row.class or "InfopanelActiveSection"]
-    :new({
-      TitleHAlign = row.title_align or "center",
-      OnContextUpdate = Guarded("draw", function(self)
-        self:SetRolloverHint(row.hint) -- row.update may set its own.
-        self:SetRolloverHintGamepad(row.hint_gamepad or T(594802000047, "<ButtonA> Change"))
-        row.update(self, (View(site)))
+  local win = g_Classes[row.class or "InfopanelActiveSection"]:new({
+    TitleHAlign = row.title_align or "center",
+    OnContextUpdate = Guarded("draw", function(self)
+      self:SetRolloverHint(row.hint) -- row.update may set its own.
+      self:SetRolloverHintGamepad(row.hint_gamepad or T(594802000047, "<ButtonA> Change"))
+      row.update(self, (View(site)))
 
-        if hints and self:GetRolloverHint() ~= "" then
-          self:SetRolloverHint(T {
-            594802000044,
-            "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
-            hint = self:GetRolloverHint(),
-            name = name,
-          })
-          self:SetRolloverHintGamepad(T {
-            594802000045,
-            "<ButtonA> Change<newline><ButtonY> Set for all <name> sites",
-            name = name,
-          })
-        end
-      end),
-      OnActivate = Guarded("click", function(self, context, gamepad)
-        Click(self, 1, not gamepad and CtrlHeld())
-      end),
-      OnAltActivate = Guarded("click", function(self, context, gamepad)
-        if not gamepad then
-          Click(self, -1, CtrlHeld())
-        elseif broadcasts then
-          Click(self, 1, true)
-        end
-      end),
-    }, parent, site)
-    :OnContextUpdate(site)
+      if hints and self:GetRolloverHint() ~= "" then
+        self:SetRolloverHint(T {
+          594802000044,
+          "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
+          hint = self:GetRolloverHint(),
+          name = name,
+        })
+        self:SetRolloverHintGamepad(T {
+          594802000045,
+          "<ButtonA> Change<newline><ButtonY> Set for all <name> sites",
+          name = name,
+        })
+      end
+    end),
+    OnActivate = Guarded("click", function(self, context, gamepad)
+      Click(self, 1, not gamepad and CtrlHeld())
+    end),
+    OnAltActivate = Guarded("click", function(self, context, gamepad)
+      if not gamepad then
+        Click(self, -1, CtrlHeld())
+      elseif broadcasts then
+        Click(self, 1, true)
+      end
+    end),
+  }, parent, site)
+
+  win:OnContextUpdate(site)
+  return win
 end
 
 -- A row cycling the setting through its values; a Ctrl+click sets the clicked site's new value on
@@ -217,7 +218,7 @@ end
 local function NotifyRow(window, site, view, class, setting)
   AddCycleRow(window, site, setting, {
     title_align = "left",
-    hint = T(981073571813, "<left_click> Toggle"),
+    hint = T(981073571813), -- <left_click> Toggle
     update = function(self, view)
       self:SetIcon(M.IMAGES .. (view.notify and "notify_on.png" or "notify.png"))
       self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
@@ -287,7 +288,7 @@ local function ButtonRow(window, site, view, class, setting)
 
       self:SetRolloverText(WithTags(self:GetRolloverText(), view))
       SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
-      self:SetRolloverHint(T(981073571813, "<left_click> Toggle"))
+      self:SetRolloverHint(T(981073571813)) -- <left_click> Toggle
       self:SetTitle(self:GetRolloverTitle())
       self:SetTitleRight(status)
     end,
@@ -904,6 +905,78 @@ local function SpecializationRow(window, site)
   })
 end
 
+local function Queued(view, id)
+  local queued = view.queued_upgrades
+  return queued and queued[id] or false
+end
+
+-- A queued upgrade's rollover: the game's (UISetupUpgradeButtonRollover) with its status saying
+-- when construction starts.
+local function QueuedRollover(view, tier, id)
+  local status = T(594802000048, "Upgrade construction starts when the building is complete.")
+  local costs, available = view:GetCostsTArray(id)
+  if costs ~= "" then
+    status = status .. "\n" .. T(7516) .. costs .. "\n" .. T(11433) .. available -- Cost, Available
+  end
+
+  return Untranslated {
+    "<description><newline><newline><status>",
+    description = view:GetUpgradeDescription(tier),
+    status = status,
+  }
+end
+
+-- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has
+-- unlocked, in the template's order, a queued one drawn as under construction on the lit
+-- background.
+local function UpgradeRows(window, site, view)
+  local guard = "rollover " .. (M.row_context or "row")
+
+  for tier = 1, #(view.upgrades or empty_table) do
+    local id = view:GetUpgradeID(tier)
+
+    if UIColony:IsUpgradeUnlocked(id) then
+      local row = AddRow(window, site, {
+        title_align = "left",
+        hint = T(981073571813), -- <left_click> Toggle
+        update = function(self, view)
+          local queued = Queued(view, id)
+          local icon = view:GetUpgradeIcon(tier) or "UI/IconsRemaster/Upgrades/amplify_01"
+
+          self:SetIcon(queued and (icon:gsub("_01", "_02")) or icon)
+          self:SetIconBack(SECTIONS .. (queued and "ip_sections_on.png" or "ip_sections_base.png"))
+          self:SetTitle(T { 11444, name = view:GetUpgradeDisplayName(tier) }) -- Upgrade: <name>
+          self:SetTitleRight(YesNo(queued))
+        end,
+        change = function(step)
+          if step > 0 then
+            local queue = not Queued(View(site), id)
+
+            return function(target)
+              local queued = table.copy(View(target).queued_upgrades or empty_table)
+              queued[id] = queue or nil
+              Params(target).queued_upgrades = next(queued) and queued or nil
+            end
+          end
+        end,
+      })
+
+      -- Installed once, as sectionUpgrades does. The game's hints start or cancel the upgrade's
+      -- construction: the row keeps its own.
+      M.Guard(guard, UISetupUpgradeButtonRollover, row, view, tier)
+      row.GetRolloverHint, row.GetRolloverHintGamepad = nil, nil
+
+      local game = row.GetRolloverText
+      row.GetRolloverText = function(win)
+        local ok, text = M.Guard(guard, function()
+          return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
+        end)
+        return ok and text or ""
+      end
+    end
+  end
+end
+
 M.CROP_SLOTS = CROP_SLOTS
 M.WithTags = WithTags
 M.NotifyRow = NotifyRow
@@ -919,3 +992,4 @@ M.TraitRows = TraitRows
 M.CropRows = CropRows
 M.RecipeRows = RecipeRows
 M.SpecializationRow = SpecializationRow
+M.UpgradeRows = UpgradeRows

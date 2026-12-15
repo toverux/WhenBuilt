@@ -20,3 +20,4 @@ ID,Text,Translation,VoiceActor,Context
 594802000024,Trait When Built,Carácter al construirse,,
 594802000026,Crop When Built,Cultivo al construirse,,
 594802000028,Recipe When Built,Receta al construirse,,
+594802000048,Upgrade construction starts when the building is complete.,La mejora comenzará a construirse cuando se complete el edificio.,,

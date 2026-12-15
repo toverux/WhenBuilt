@@ -20,3 +20,4 @@ ID,Text,Translation,VoiceActor,Context
 594802000024,Trait When Built,Eigenschaft nach dem Bau,,
 594802000026,Crop When Built,Nutzpflanze nach dem Bau,,
 594802000028,Recipe When Built,Herstellungsanleitung nach dem Bau,,
+594802000048,Upgrade construction starts when the building is complete.,"Der Bau des Upgrades beginnt, sobald das Gebäude fertiggestellt ist.",,

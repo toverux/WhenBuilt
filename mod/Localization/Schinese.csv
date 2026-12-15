@@ -20,3 +20,4 @@ ID,Text,Translation,VoiceActor,Context
 594802000024,Trait When Built,建成后特性,,
 594802000026,Crop When Built,建成后作物,,
 594802000028,Recipe When Built,建成后配方,,
+594802000048,Upgrade construction starts when the building is complete.,建筑建成后开始进行升级。,,

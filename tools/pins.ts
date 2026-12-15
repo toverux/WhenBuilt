@@ -73,6 +73,8 @@ for (const entry of settings.split(/\bkey = "/).slice(1)) {
 const serviceHintBlanked =
   /if ActiveLaws\.Policy_Services_DomeFocused then\s*(--[^\n]*\s*)?self:SetRolloverHint\(""\)/;
 
+const sectionUpgrades = files.get('Lua/XDef/sectionUpgrades.generated.lua') ?? '';
+
 const pins: [boolean, string][] = [
   [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
@@ -126,11 +128,44 @@ const pins: [boolean, string][] = [
       'Policy_HeavyWorkload_Protection: check change in OvertimeRow, mod/Code/Rows.lua',
   ],
   [
-    (files.get('Lua/XDef/sectionUpgrades.generated.lua') ?? '').includes(
-      'if not obj:CanDisableUpgrade(id) or obj:IsUpgradeOn(id) then',
-    ),
+    sectionUpgrades.includes('if not obj:CanDisableUpgrade(id) or obj:IsUpgradeOn(id) then'),
     'sectionUpgrades no longer shows a built upgrade as working by CanDisableUpgrade and ' +
       'IsUpgradeOn: check gather in queued_upgrades, mod/Code/Settings.lua',
+  ],
+  [
+    sectionUpgrades.includes('local cond = UIColony:IsUpgradeUnlocked(context:GetUpgradeID(i))'),
+    'sectionUpgrades no longer offers only unlocked upgrades: check which upgrades UpgradeRows ' +
+      'offers, mod/Code/Rows.lua',
+  ],
+  [
+    ['"_01", "_02"', '"_01", "_03"'].every(swap =>
+      sectionUpgrades.includes(`string.gsub(icon,${swap})`),
+    ),
+    "sectionUpgrades no longer swaps an upgrade icon's _01 for _02 or _03: check the icon in " +
+      'UpgradeRows, mod/Code/Rows.lua',
+  ],
+  [
+    [
+      '"<description><newline><newline><status>"',
+      'obj:GetCostsTArray(upgrade_id, obj:IsUpgradeBeingConstructedAndCanceled(upgrade_id))',
+      'T(7516, "Upgrade construction cost: ") .. costs',
+      'T(11433, "Available resources: ") .. available',
+    ].every(text =>
+      body('Lua/Buildings/UpgradableBuilding.lua', 'UISetupUpgradeButtonRollover').includes(text),
+    ),
+    "the game's upgrade rollover no longer reads description, then cost and available " +
+      'resources: check QueuedRollover, mod/Code/Rows.lua',
+  ],
+  [
+    /IsKindOf\(SelectedObj, "UpgradableBuilding"\) then\s+ReopenSelectionXInfopanel/.test(
+      body('Lua/UpgradeUnlocks.lua', 'RefreshUpgradeInfopanel'),
+    ) &&
+      /DefineClass\.Building = \{\s*__parents = \{[^}]*"UpgradableBuilding"/.test(
+        files.get('Lua/Buildings/Building.lua') ?? '',
+      ),
+    "an upgrade unlocked or locked no longer reopens a site's panel (UpgradeUnlocks.lua, " +
+      "Building's parents): refresh UpgradeRows on UpgradeUnlocked and UpgradeLocked, " +
+      'mod/Code/Rows.lua',
   ],
 ];
 
