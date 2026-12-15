@@ -1,7 +1,51 @@
 # https://mise.jdx.dev -- Manages the tools and tasks of this repo.
+# Tip: `mise tasks` lists the tasks, `mise run` picks one interactively.
 
+# No Lua linter: selene cannot parse the code's Lua 5.3 (`//`, `goto`); luacheck needs Lua and luarocks.
 [tools]
+bun = "1.4.5"
 oxipng = "10.2.1"
+stylua = "2.7.0"
+
+# DEVELOPMENT TASKS
+# =================
+
+[tasks."dev:deps-upgrade"]
+description = "Upgrades mise-en-place and proposes upgrades for the tools it manages."
+interactive = true
+run = ["mise self-update", "mise up --interactive --bump"]
+
+# CHECK TASKS
+# ===========
+
+# check:* are READ-ONLY: they verify and write nothing. Their in-place counterparts are fix:*.
+# The in-game checks are `tools/game.sh smoke` and `tools/game.sh verify`, which runs these too.
+
+[tasks."check"]
+description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons."
+run = ["mise check:stylua", "mise check:strings", "mise check:buttons"]
+
+[tasks."check:stylua"]
+description = "Verifies the Lua formatting and syntax with StyLua (read-only, `mise fix` writes)."
+run = "stylua --check ."
+
+[tasks."check:strings"]
+description = "Fails on a duplicate string id, or a language table not current or not fully translated."
+run = "bun tools/strings.ts --check"
+
+[tasks."check:buttons"]
+description = "Fails on a game infopanel button action neither a SETTINGS toggle nor listed in dev/smoke/buttons.txt."
+run = "bun tools/buttons.ts"
+
+# FIX TASKS
+# =========
+
+[tasks."fix"]
+description = "Formats the Lua code in place with StyLua."
+run = "stylua ."
+
+# ASSETS
+# ======
 
 [tasks."images:optimize"]
 description = "Losslessly recompresses the PNGs the mod ships (mod/Images). Changes no pixel; run it after a script of art/ rewrites one."

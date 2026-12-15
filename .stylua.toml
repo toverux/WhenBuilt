@@ -1,0 +1,7 @@
+# https://github.com/JohnnyMorganz/StyLua -- Formats the Lua code: `mise fix`, `mise check:stylua`.
+syntax = "Lua53"
+column_width = 100
+indent_type = "Spaces"
+indent_width = 2
+# Leaves T{id, "English", ...} calls unparenthesized, as the game writes them.
+call_parentheses = "NoSingleTable"

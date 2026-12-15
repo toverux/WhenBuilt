@@ -1,6 +1,7 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape. Usage: python3 art/icons.py
 Writes mod/Images/{when_built,notify,notify_on,notification}.png and art/work/cuts/badge.png (the
 preview's logo glyph, 8x)."""
+
 import os, subprocess, tempfile
 import numpy as np
 from PIL import Image
@@ -8,6 +9,7 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMAGES = os.path.join(HERE, '..', 'mod', 'Images')
+
 os.makedirs(f'{HERE}/work/cuts', exist_ok=True)
 
 # A style copies one family of the game's glyphs: canvas, glyph scale and centre, outline colour,
@@ -16,91 +18,106 @@ os.makedirs(f'{HERE}/work/cuts', exist_ok=True)
 #   steel: section header glyphs (72x62): flat, soft diagonal gradient, thin translucent halo.
 #   cream: row glyphs (72x62): chiselled bevel, opaque dark outline.
 STYLES = {
-    'gold': dict(size=(84, 72), scale=50 / 48, centre=(41.5, 35.5), out='#5a2a1b', ow=3.2,
-                 stops=[(0, '#fff27e'), (.46, '#ffd338'), (.47, '#ffb51f'), (1, '#e58412')]),
-    'steel': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#0d1626', ow=1.0, halo=.6,
-                  stops=[(0, '#c4d0e4'), (1, '#8896ac')], grad=(10, 6, 38, 44)),
-    'cream': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#17232f', ow=1.35,
-                  stops=[(0, '#c9b695'), (1, '#ac9a7b')], bright=[(0, '#d6c4a2'), (1, '#b8a585')],
-                  emboss=dict(width=1.6, hi=.22, lo=.28)),
+  'gold': dict(size=(84, 72), scale=50 / 48, centre=(41.5, 35.5), out='#5a2a1b', ow=3.2,
+         stops=[(0, '#fff27e'), (.46, '#ffd338'), (.47, '#ffb51f'), (1, '#e58412')]),
+  'steel': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#0d1626', ow=1.0, halo=.6,
+         stops=[(0, '#c4d0e4'), (1, '#8896ac')], grad=(10, 6, 38, 44)),
+  'cream': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#17232f', ow=1.35,
+         stops=[(0, '#c9b695'), (1, '#ac9a7b')], bright=[(0, '#d6c4a2'), (1, '#b8a585')],
+         emboss=dict(width=1.6, hi=.22, lo=.28)),
 }
 
 # A motif is a list of layers drawn in a 48x48 box; each layer gets its own outline. Primitives:
 # ('line', path, width), ('circle', cx, cy, r), ('path', d). paint='b' uses the style's brighter
 # gradient (a check drawn over its glyph).
 BELL = dict(prims=[('circle', 24, 6, 3), ('path', 'M18.5,39 A5.5,5.5 0 0 0 29.5,39 Z'),
-                   ('path', 'M24,7 C15.5,7 11.5,13.5 11.5,22 L11.5,29 L6,36.5 L42,36.5 L36.5,29 L36.5,22 C36.5,13.5 32.5,7 24,7 Z')])
+          ('path', 'M24,7 C15.5,7 11.5,13.5 11.5,22 L11.5,29 L6,36.5 L42,36.5 L36.5,29 L36.5,22 C36.5,13.5 32.5,7 24,7 Z')])
+
 MOTIFS = {
-    'sliders': [dict(prims=[('line', 'M6,10 H42', 6.5), ('line', 'M6,24 H42', 6.5), ('line', 'M6,38 H42', 6.5)]),
-                dict(prims=[('circle', 16, 10, 7), ('circle', 33, 24, 7), ('circle', 21, 38, 7)])],
-    'bell': [BELL],
-    'bell-check': [dict(BELL, transform='translate(-2,-2) scale(.84)'),
-                   dict(prims=[('line', 'M24,33 L31,41 L46,22', 8)], paint='b')],
-    # a crane reduced to mast, jib, foot and counterweight; the check hangs where the load would
-    'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5), ('line', 'M8,11 H44', 5.5),
-                                ('path', 'M2,8 H9 V20 H2 Z')]),
-                    dict(prims=[('line', 'M24,30 L30,37 L43,21', 7)], paint='b')],
+  'sliders': [dict(prims=[('line', 'M6,10 H42', 6.5), ('line', 'M6,24 H42', 6.5),
+              ('line', 'M6,38 H42', 6.5)]),
+        dict(prims=[('circle', 16, 10, 7), ('circle', 33, 24, 7), ('circle', 21, 38, 7)])],
+  'bell': [BELL],
+  'bell-check': [dict(BELL, transform='translate(-2,-2) scale(.84)'),
+          dict(prims=[('line', 'M24,33 L31,41 L46,22', 8)], paint='b')],
+  # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
+  'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
+                ('line', 'M8,11 H44', 5.5),
+                ('path', 'M2,8 H9 V20 H2 Z')]),
+          dict(prims=[('line', 'M24,30 L30,37 L43,21', 7)], paint='b')],
 }
-OUTPUTS = {  # file: motif, style, scale of the rendering
-    f'{IMAGES}/when_built.png': ('sliders', 'steel', 1),
-    f'{IMAGES}/notify.png': ('bell', 'cream', 1),
-    f'{IMAGES}/notify_on.png': ('bell-check', 'cream', 1),
-    f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
-    f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
+
+OUTPUTS = {  # File: motif, style, scale of the rendering.
+  f'{IMAGES}/when_built.png': ('sliders', 'steel', 1),
+  f'{IMAGES}/notify.png': ('bell', 'cream', 1),
+  f'{IMAGES}/notify_on.png': ('bell-check', 'cream', 1),
+  f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
+  f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
 }
 
 def prim(p, paint, extra):
-    """extra: added stroke width (outline pass), 0 for the fill pass."""
-    join = 'stroke-linejoin="round" stroke-linecap="round"'
-    stroke = paint if extra else 'none'
-    if p[0] == 'path':
-        return f'<path d="{p[1]}" fill="{paint}" stroke="{stroke}" stroke-width="{extra}" {join}/>'
-    if p[0] == 'circle':
-        return f'<circle cx="{p[1]}" cy="{p[2]}" r="{p[3]}" fill="{paint}" stroke="{stroke}" stroke-width="{extra}"/>'
-    return f'<path d="{p[1]}" fill="none" stroke="{paint}" stroke-width="{p[2] + extra}" {join}/>'
+  """extra: added stroke width (outline pass), 0 for the fill pass."""
+  join = 'stroke-linejoin="round" stroke-linecap="round"'
+  stroke = paint if extra else 'none'
+
+  if p[0] == 'path':
+    return f'<path d="{p[1]}" fill="{paint}" stroke="{stroke}" stroke-width="{extra}" {join}/>'
+  if p[0] == 'circle':
+    return f'<circle cx="{p[1]}" cy="{p[2]}" r="{p[3]}" fill="{paint}" stroke="{stroke}" stroke-width="{extra}"/>'
+  return f'<path d="{p[1]}" fill="none" stroke="{paint}" stroke-width="{p[2] + extra}" {join}/>'
 
 def svg(motif, style):
-    s = STYLES[style]
-    w, h = s['size']
-    k = s['scale']
-    def gradient(name, stops):
-        x1, y1, x2, y2 = s.get('grad', (0, 5, 0, 45))
-        inner = ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
-        return f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{inner}</linearGradient>'
-    body = []
-    for layer in MOTIFS[motif]:
-        body.append(f'<g transform="{layer.get("transform", "")}"><g opacity="{s.get("halo", 1)}">'
-                    + ''.join(prim(p, s['out'], 2 * s['ow'] / k) for p in layer['prims']) + '</g>'
-                    + ''.join(prim(p, f'url(#{layer.get("paint", "g")})', 0) for p in layer['prims']) + '</g>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>'
-            f'{gradient("g", s["stops"])}{gradient("b", s.get("bright", s["stops"]))}</defs>'
-            f'<g transform="translate({s["centre"][0] - 24 * k:.3f},{s["centre"][1] - 24 * k:.3f}) scale({k:.4f})">'
-            f'{"".join(body)}</g></svg>')
+  s = STYLES[style]
+  w, h = s['size']
+  k = s['scale']
+
+  def gradient(name, stops):
+    x1, y1, x2, y2 = s.get('grad', (0, 5, 0, 45))
+    inner =''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
+    return f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{inner}</linearGradient>'
+
+  body = []
+  for layer in MOTIFS[motif]:
+    body.append(f'<g transform="{layer.get("transform", "")}"><g opacity="{s.get("halo", 1)}">'
+          + ''.join(prim(p, s['out'], 2 * s['ow'] / k) for p in layer['prims']) + '</g>'
+          + ''.join(prim(p, f'url(#{layer.get("paint", "g")})', 0)
+               for p in layer['prims']) + '</g>')
+
+  return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>'
+      f'{gradient("g", s["stops"])}{gradient("b", s.get("bright", s["stops"]))}</defs>'
+      f'<g transform="translate({s["centre"][0] - 24 * k:.3f},{s["centre"][1] - 24 * k:.3f}) scale({k:.4f})">'
+      f'{"".join(body)}</g></svg>')
 
 def emboss(im, width, hi, lo):
-    """A flat face inside a bevel `width` px wide (final px; im is 8x), lit from the top left. The
+  """A flat face inside a bevel `width` px wide (final px; im is 8x), lit from the top left. The
     face is every opaque pixel lighter than the outline, so shapes an outline separates each get
     their own bevel."""
-    a = np.asarray(im, dtype=np.float32)
-    face = (a[..., 3] > 200) & (a[..., :3].mean(axis=2) > 95)
-    h = np.clip(ndimage.distance_transform_edt(face) / (width * 8), 0, 1)
-    gy, gx = np.gradient(h)
-    lit = ndimage.gaussian_filter(np.clip((gx * .45 + gy * .89) * width * 8, -1, 1), 1.5)
-    gain = 1 + np.where(lit > 0, lit * hi, lit * lo)
-    a[..., :3] = np.where(face[..., None], np.clip(a[..., :3] * gain[..., None], 0, 255), a[..., :3])
-    return Image.fromarray(a.astype(np.uint8), 'RGBA')
+  a = np.asarray(im, dtype=np.float32)
+  face = (a[..., 3] > 200) & (a[..., :3].mean(axis=2) > 95)
+
+  h = np.clip(ndimage.distance_transform_edt(face) / (width * 8), 0, 1)
+  gy, gx = np.gradient(h)
+  lit = ndimage.gaussian_filter(np.clip((gx * .45 + gy * .89) * width * 8, -1, 1), 1.5)
+  gain = 1 + np.where(lit > 0, lit * hi, lit * lo)
+
+  a[..., :3] = np.where(face[..., None], np.clip(a[..., :3] * gain[..., None], 0, 255),
+             a[..., :3])
+  return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
 with tempfile.TemporaryDirectory() as tmp:
-    for out, (motif, style, scale) in OUTPUTS.items():
-        s = STYLES[style]
-        src = f'{tmp}/icon.svg'
-        open(src, 'w').write(svg(motif, style))
-        subprocess.run(['inkscape', '--export-type=png', f'--export-width={s["size"][0] * 8}', src],
-                       check=True, capture_output=True)
-        im = Image.open(f'{tmp}/icon.png').convert('RGBA')
-        if 'emboss' in s:
-            im = emboss(im, **s['emboss'])
-        if scale != 8:
-            im = im.resize((s['size'][0] * scale, s['size'][1] * scale), Image.LANCZOS)
-        im.save(out)
-        print(os.path.relpath(out, os.path.join(HERE, '..')))
+  for out, (motif, style, scale) in OUTPUTS.items():
+    s = STYLES[style]
+    src = f'{tmp}/icon.svg'
+    open(src, 'w').write(svg(motif, style))
+
+    subprocess.run(['inkscape', '--export-type=png', f'--export-width={s["size"][0] * 8}', src],
+            check=True, capture_output=True)
+
+    im = Image.open(f'{tmp}/icon.png').convert('RGBA')
+    if 'emboss' in s:
+      im = emboss(im, **s['emboss'])
+    if scale != 8:
+      im = im.resize((s['size'][0] * scale, s['size'][1] * scale), Image.LANCZOS)
+
+    im.save(out)
+    print(os.path.relpath(out, os.path.join(HERE, '..')))
