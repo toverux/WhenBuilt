@@ -60,7 +60,7 @@ The dev loop:
 
 - Drive the game through `game.sh` and `sm.ts`. Computer use is for input the bridge cannot produce (UI clicks, keys): stop and ask for it.
 - `XCreateRolloverWindow(row, gamepad, true)` then `game.sh shot` shows a row's hint for mouse or gamepad, with no real input.
-- `stop` loses unsaved state: use it at the main menu or on a throwaway save.
+- `stop` loses unsaved state: use it at the main menu or on a throwaway save. It, `restart` and `verify` kill the game every session on this repo shares: with another session at work, ask the user first.
 - A new local mod is discovered only at startup. From the bridge, with `d = g_ModManager:GetAllModData(id)[1]`: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread, which loads it live.
 - Test saves are throwaway; use cheats (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, a deleted hub's drones too (`OrphanDrone` label): hundreds of them stall the game for minutes whenever buildings complete.
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
@@ -72,7 +72,7 @@ The code:
 
 - A new setting is a `SETTINGS` entry, its row (`Rows.lua`) and a `dev/smoke/place.lua` case.
 - Reuse before copying: take a row's values, looks, conditions and texts from the building's getters, its control (`Lua/XDef/`) or its class methods run on the View, and apply through the setter its UI calls: a subclass or DLC overrides what a copy misses (`FungalFarmBase`'s crop texts). Copy only what is out of reach: an `Init`/`GameInit` value (a `SETTINGS` `initial`), code inline in a section or file-local, a method with side effects or reading state a site lacks.
-- Check a rule against what else moves its value: laws (`ActiveLaws`), a DLC overriding the method or adding a state (alan's Robots shifts), settings sharing its fields, and a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it. Give each interaction a `dev/smoke` case; pin a copied rule in `tools/pins.ts`.
+- Check a rule against what else moves its value: laws (`ActiveLaws`, and a `LawDef` `OnStart`, which reaches built buildings, never sites), a DLC overriding the method or adding a state (alan's Robots shifts), settings sharing its fields, and a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it. Give each interaction a `dev/smoke` case; pin a copied rule in `tools/pins.ts`.
 - A game update renaming what a setting uses is expected: `Validate` disables that setting with one log line. Name every method an entry calls on the building in its `get`, `set`, `toggle`, `shows` or `needs`, so validation sees it.
 - Run mod code the game calls under `M.Guard`, and return the game's own result from every hook; a hook answering in the game's place (the site's range preview) falls back to it. The mod's log lines start `When Built:`.
 - A class method wrapper survives both load orders: at startup mods run before classes are built (the built class is a new table; combined methods like `Init` are its own), a reload after. Wrap once; reach mutable hooks through the class global. A wrapper a reload adds, or a renamed `Hook` (its name is the wrap-once key), reaches subclasses only after a restart.
