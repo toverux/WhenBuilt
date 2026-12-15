@@ -11,6 +11,9 @@
 --            failure and one log line.
 --   bad      a stored value the setting does not take reads as unset and is not applied.
 --   shared   sites given one table (Copy places several) get their own on the first write.
+--   upgrades a queued id the template lacks is skipped and named in the log line while the others
+--            start, an upgrade locked again before completion is skipped, and a queue of another
+--            shape is ignored, logged.
 -- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = WhenBuilt
@@ -263,5 +266,31 @@ Expect(
 )
 DoneObject(a)
 DoneObject(b)
+
+-- upgrades
+local AI, AUTOMATION = "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation"
+UIColony:UnlockUpgrade(AI)
+UIColony:LockUpgrade(AUTOMATION)
+
+local function Queued(queued, x)
+  local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(x, 470000), 0)
+  site.copy_params = { queued_upgrades = queued, closed_workplaces = {}, forbidden_resources = {} }
+
+  return site:Complete(true)
+end
+
+local known = Queued({ [AI] = true, [AUTOMATION] = true, WhenBuiltNoSuchUpgrade = true }, 100000)
+local shaped = Queued({ [AI] = "yes" }, 145000)
+Sleep(1000)
+UIColony:UnlockUpgrade(AUTOMATION)
+
+Expect(known:IsUpgradeBeingConstructed(AI), "upgrades: a known id did not start")
+Expect(not known:IsUpgradeBeingConstructed(AUTOMATION), "upgrades: a locked id started")
+Expect(Logged("applied, skipped WhenBuiltNoSuchUpgrade"), "upgrades: the unknown id is not named")
+Expect(not shaped:IsUpgradeBeingConstructed(AI), "upgrades: a queue of another shape applied")
+Expect(Logged(AI .. ' = "yes", } ignored'), "upgrades: no log line for the other shape")
+DoneObject(known)
+DoneObject(shaped)
+Expect(not next(M.failures), "upgrades: recorded a failure")
 
 return (failed and "FAIL faults\n" .. table.concat(lines, "\n")) or "PASS faults"

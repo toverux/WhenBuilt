@@ -12,13 +12,22 @@ local lines, failed, copies = {}, false, { copies = true }
 for i, case in ipairs(pending) do
   local bld = HandleToObject[case.handle]
 
+  -- A path walks the building's fields (closed_shifts.2,
+  -- upgrades_under_construction.<id>.canceled); "nil" wants the field absent.
   local bad = {}
   for path, want in sorted_pairs(case.expect) do
-    local key, sub = path:match("^([^.]+)%.?(%d*)$")
-    local got = bld[key]
+    local got = bld
+    for part in path:gmatch("[^.]+") do
+      if type(got) ~= "table" then
+        got = nil
+        break
+      end
 
-    if sub ~= "" then
-      got = got and got[tonumber(sub)]
+      got = got[tonumber(part) or part]
+    end
+
+    if want == "nil" and got == nil then
+      got = want
     end
     if got ~= want then
       bad[#bad + 1] = string.format("%s=%s (want %s)", path, tostring(got), tostring(want))
@@ -34,15 +43,19 @@ for i, case in ipairs(pending) do
 
   failed = failed or #bad > 0
   lines[#lines + 1] = (pending.copies and "copy of " or "")
-    .. case.class
+    .. (case.label or case.class)
     .. ": "
     .. (#bad == 0 and "ok" or table.concat(bad, ", "))
 
   if not pending.copies then
     local site = PlaceConstructionSite(UICity, case.class, point(100000 + i * 45000, 470000), 0)
     site.copy_params = bld:GetCopyParams()
-    copies[#copies + 1] =
-      { class = case.class, handle = site:Complete(true).handle, expect = case.expect }
+    copies[#copies + 1] = {
+      class = case.class,
+      label = case.label,
+      handle = site:Complete(true).handle,
+      expect = case.copy or case.expect,
+    }
   end
 
   DoneObject(bld)

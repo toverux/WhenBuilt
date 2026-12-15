@@ -1,11 +1,13 @@
 -- When Built: the settings, one entry per copy_params key, in panel order:
---   key       the building's field (or a key the game's ApplyCopyParams reads).
+--   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it; when(view, class) narrows it.
 --   row       the row builder, or none for a key another row edits.
 --   values    the cycle of values a click steps through (default: booleans).
+--   valid     valid(value): whether a stored value is one it takes, when values does not say.
 --   get, set  the building's own getter and setter method names, when the value is not a field.
 --   toggle    the building's own method stepping the value, used to apply it.
---   apply     apply(bld, value) when no single setter does; false: the game applies it.
+--   apply     apply(bld, value) when no single setter does, returning a note for the log line or
+--             nil; false: the game applies it.
 --   gather    gather(bld) for GetCopyParams (default: get, or the field); false: copies leave it.
 --   initial   initial(view, class): the value the building sets itself in Init or GameInit.
 --   whole     also set from a site joining a built building as a part of it.
@@ -538,6 +540,73 @@ local function Settings()
         return bld.work_radius
       end,
     }, -- UIWorkRadius is not saved.
+    -- Upgrades to start once built, { [upgrade_id] = true }: a key of the mod's own, as upgrades
+    -- would shadow the template's list on the View, and an intent no building field holds.
+    {
+      key = "queued_upgrades",
+      class = "Building",
+      needs = {
+        "ConstructUpgrade",
+        "GetUpgradeTier",
+        "HasUpgrade",
+        "IsUpgradeBeingConstructed",
+        "IsUpgradeBeingConstructedAndCanceled",
+        "GetUpgradeID",
+        "GetUpgradeDisplayName",
+        "GetUpgradeDescription",
+        "GetUpgradeIcon",
+        "GetCostsTArray",
+        "CanDisableUpgrade",
+        "IsUpgradeOn",
+        "CanBuildOnlyOnce",
+      },
+      valid = function(value)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        for id, queued in pairs(value) do
+          if type(id) ~= "string" or queued ~= true then
+            return false
+          end
+        end
+
+        return true
+      end,
+      -- ConstructUpgrade toggles, so an upgrade the building already has or constructs is left
+      -- alone, and it does not check the id is the building's: an id the template lacks (an update
+      -- renamed it) is skipped and named. It refuses an upgrade locked again, as the game's button.
+      apply = function(bld, value)
+        local skipped = {}
+        for id in sorted_pairs(value) do
+          if not bld:GetUpgradeTier(id) then
+            skipped[#skipped + 1] = id
+          elseif not bld:HasUpgrade(id) and not bld:IsUpgradeBeingConstructed(id) then
+            bld:ConstructUpgrade(id)
+          end
+        end
+
+        if #skipped > 0 then
+          return "skipped " .. table.concat(skipped, " ")
+        end
+      end,
+      -- What sectionUpgrades shows working (a built upgrade that cannot be turned off counts as
+      -- on), and what is under construction and not canceled.
+      gather = function(bld)
+        local queued = {}
+        for _, upgrade in ipairs(bld.upgrades or empty_table) do
+          local id = upgrade.id
+          if
+            bld:HasUpgrade(id) and (not bld:CanDisableUpgrade(id) or bld:IsUpgradeOn(id))
+            or bld:IsUpgradeBeingConstructed(id)
+          then
+            queued[id] = true
+          end
+        end
+
+        return next(queued) and queued or nil
+      end,
+    },
   }
 end
 

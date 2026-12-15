@@ -3,6 +3,15 @@
 -- A case with lines = n places n adjacent freight station lines, which merge into one station; the
 -- settings go on the last line and are expected on the station. A case with dlc runs only with that
 -- DLC.
+-- after(bld) runs on the building as soon as it completes, before the mod applies the settings;
+-- copy is what the copy is expected to hold, when it differs from the building; label names a case
+-- whose class another case has.
+
+local AI, AUTOMATION, AMPLIFY =
+  "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation", "MachinePartsFactory_Amplify"
+for _, id in ipairs { AI, AUTOMATION, AMPLIFY } do
+  UIColony:UnlockUpgrade(id)
+end
 
 local cases = {
   {
@@ -15,6 +24,7 @@ local cases = {
       specialist_enforce_mode = true,
       closed_shifts = { false, true, false },
       closed_workplaces = { 2 },
+      queued_upgrades = { [AI] = true, [AMPLIFY] = true },
     },
     {
       priority = 3,
@@ -23,6 +33,48 @@ local cases = {
       specialist_enforce_mode = true,
       ["closed_shifts.2"] = true,
       ["closed_workplaces.1"] = 2,
+      ["upgrades_under_construction." .. AI .. ".canceled"] = false,
+      ["upgrades_under_construction." .. AMPLIFY .. ".canceled"] = false,
+      ["upgrades_under_construction." .. AUTOMATION] = "nil",
+    },
+  },
+  -- The replay leaves alone an upgrade the building already constructs, which ConstructUpgrade
+  -- would cancel.
+  {
+    "MachinePartsFactory",
+    { queued_upgrades = { [AI] = true } },
+    { ["upgrades_under_construction." .. AI .. ".canceled"] = false },
+    label = "MachinePartsFactory constructing",
+    after = function(bld)
+      bld:ConstructUpgrade(AI)
+    end,
+  },
+  -- A copy queues a built upgrade that is on, and leaves out a switched-off one and a canceled one
+  -- (partly delivered, so the game keeps it).
+  {
+    "MachinePartsFactory",
+    {},
+    {
+      ["upgrades_built." .. AI] = true,
+      ["upgrade_on_off_state." .. AUTOMATION] = false,
+      ["upgrades_under_construction." .. AMPLIFY .. ".canceled"] = true,
+    },
+    label = "MachinePartsFactory upgraded",
+    after = function(bld)
+      bld:ApplyUpgrade(AI)
+      bld:ApplyUpgrade(AUTOMATION)
+      bld:ToggleUpgradeOnOff(AUTOMATION)
+      bld:ConstructUpgrade(AMPLIFY)
+
+      local req = bld.upgrades_under_construction[AMPLIFY].reqs[1]
+      req:SetAmount(req:GetActualAmount() - 1000)
+      bld:ConstructUpgrade(AMPLIFY)
+    end,
+    copy = {
+      ["upgrades_under_construction." .. AI .. ".canceled"] = false,
+      ["upgrades_under_construction." .. AUTOMATION] = "nil",
+      ["upgrades_under_construction." .. AMPLIFY] = "nil",
+      ["upgrades_built." .. AI] = "nil",
     },
   },
   {
@@ -165,8 +217,18 @@ for i, case in ipairs(cases) do
     bld = site:Complete(true)
   end
 
-  pending[#pending + 1] =
-    { class = case[1], handle = bld.handle, expect = case[3], notify = case[2].notify }
+  if case.after then
+    case.after(bld)
+  end
+
+  pending[#pending + 1] = {
+    class = case[1],
+    label = case.label,
+    handle = bld.handle,
+    expect = case[3],
+    copy = case.copy,
+    notify = case[2].notify,
+  }
   ::next::
 end
 

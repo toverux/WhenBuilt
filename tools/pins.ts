@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
-// Tripwire for game updates: the game rules the mod's rows and Ctrl+click mirror, read in the
-// game's source (ModTools/Src). Each pin that no longer holds prints the mod code to look at.
+// Tripwire for game updates: the game rules the mod's rows, Ctrl+click, and copies mirror, read in
+// the game's source (ModTools/Src).
+// Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -123,6 +124,13 @@ const pins: [boolean, string][] = [
     ),
     'Workplace:ToggleOvertime no longer refuses only turning Heavy Workload on under ' +
       'Policy_HeavyWorkload_Protection: check change in OvertimeRow, mod/Code/Rows.lua',
+  ],
+  [
+    (files.get('Lua/XDef/sectionUpgrades.generated.lua') ?? '').includes(
+      'if not obj:CanDisableUpgrade(id) or obj:IsUpgradeOn(id) then',
+    ),
+    'sectionUpgrades no longer shows a built upgrade as working by CanDisableUpgrade and ' +
+      'IsUpgradeOn: check gather in queued_upgrades, mod/Code/Settings.lua',
   ],
 ];
 

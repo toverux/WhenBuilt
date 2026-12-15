@@ -183,12 +183,16 @@ local function Broadcast(site, broadcast, edit, label)
   end
 end
 
--- A stored value a setting can take: one of its values, a boolean for a toggled flag. Saved games
--- and other mods are input; anything else reads as unset.
+-- A stored value a setting can take: what its valid() accepts, one of its values, a boolean for a
+-- toggled flag. Saved games and other mods are input; anything else reads as unset.
 local function Valid(key, value)
   local setting = M.SETTINGS_BY_KEY[key]
   if not setting then
     return true
+  end
+
+  if setting.valid then
+    return setting.valid(value)
   end
 
   if setting.values then
@@ -366,12 +370,13 @@ end
 
 -- Through the building's own setter (setting.set, or setting.apply), its own toggle (cycled until
 -- the value comes round, at most one full cycle, while it changes anything), or the field.
+-- Returns setting.apply's note on the outcome, if any.
 local function ApplySetting(bld, setting, value)
   local key = setting.key
   if setting.set then
     bld[setting.set](bld, value)
   elseif setting.apply then
-    setting.apply(bld, value)
+    return setting.apply(bld, value)
   elseif setting.toggle then
     for _ = 1, setting.values and #setting.values or 2 do
       local before = bld[key]
@@ -400,46 +405,50 @@ local function Observed(bld, setting)
   return bld[setting.key]
 end
 
+-- The outcome of applying one setting: ignored (not a value it takes), applied, refused (the
+-- building holds another value), failed, or applied with a check that failed (the value the
+-- building holds could not be read back), then the apply's note.
+local function Outcome(bld, setting, value)
+  local key = setting.key
+  if not Valid(key, value) then
+    return "ignored, not a value it takes"
+  end
+
+  local applied, note = true, nil
+  if setting.apply ~= false then
+    applied, note =
+      M.Guard("apply " .. key .. " (" .. bld.class .. ")", ApplySetting, bld, setting, value)
+  end
+
+  if not applied then
+    return "failed"
+  end
+
+  local ok, held = M.Guard("check " .. key .. " (" .. bld.class .. ")", Observed, bld, setting)
+  local outcome = "applied"
+  if not ok then
+    outcome = "applied, check failed"
+  elseif held ~= nil and type(value) ~= "table" and held ~= value then
+    outcome = "refused, is " .. tostring(held)
+  end
+
+  return note and outcome .. ", " .. note or outcome
+end
+
 -- Once GameInit is done, which resets some settings (DroneHubBase sets the radius to its maximum).
 -- Each setting applies on its own, so one failing leaves the others applied.
 -- whole: only what applies to the whole a part belongs to. Logs one line with each setting's
--- outcome: applied, refused (the building holds another value), failed, or applied with a check
--- that failed (the value the building holds could not be read back).
+-- outcome.
 local function ApplySettings(bld, params, whole)
   local outcomes = {}
   for _, setting in ipairs(M.SETTINGS) do
     local key, value = setting.key, params[setting.key]
     if value ~= nil and Is(bld, setting.class) and (not whole or setting.whole) then
-      local outcome
-      if not Valid(key, value) then
-        outcome = "ignored, not a value it takes"
-      elseif
-        setting.apply ~= false
-        and not M.Guard(
-          "apply " .. key .. " (" .. bld.class .. ")",
-          ApplySetting,
-          bld,
-          setting,
-          value
-        )
-      then
-        outcome = "failed"
-      else
-        local ok, held =
-          M.Guard("check " .. key .. " (" .. bld.class .. ")", Observed, bld, setting)
-        if not ok then
-          outcome = "applied, check failed"
-        elseif held ~= nil and type(value) ~= "table" and held ~= value then
-          outcome = "refused, is " .. tostring(held)
-        else
-          outcome = "applied"
-        end
-      end
       outcomes[#outcomes + 1] = key
         .. "="
         .. ValueToLuaCode(value):gsub("%s+", " ")
         .. " "
-        .. outcome
+        .. Outcome(bld, setting, value)
     end
   end
 
