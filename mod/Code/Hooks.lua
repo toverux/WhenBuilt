@@ -19,7 +19,7 @@ local function AddSections(window, site)
     RolloverTitle = T(594802000004, "When Built"),
     RolloverText = T(
       594802000005,
-      "Settings the building gets when construction completes. The site's own priority and pause buttons affect construction only."
+      "Settings the building gets when construction completes. The site's own priority and on/off buttons affect construction only."
     ),
   }, window, site)
 

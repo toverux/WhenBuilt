@@ -154,7 +154,7 @@ local function AddRow(parent, site, row)
     end
   end
 
-  local name = row.broadcast and T(594802000046, "Dome")
+  local name = row.broadcast and T(542298613180, "Dome")
     or BuildingTemplates[site.building_class].display_name
 
   -- The game drops these lines on a building built only once, but not on the dome rows.
@@ -217,7 +217,7 @@ end
 local function NotifyRow(window, site, view, class, setting)
   AddCycleRow(window, site, setting, {
     title_align = "left",
-    hint = T(594802000006, "<left_click> Toggle"),
+    hint = T(981073571813, "<left_click> Toggle"),
     update = function(self, view)
       self:SetIcon(M.IMAGES .. (view.notify and "notify_on.png" or "notify.png"))
       self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
@@ -287,7 +287,7 @@ local function ButtonRow(window, site, view, class, setting)
 
       self:SetRolloverText(WithTags(self:GetRolloverText(), view))
       SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
-      self:SetRolloverHint(T(594802000013, "<left_click> Toggle"))
+      self:SetRolloverHint(T(981073571813, "<left_click> Toggle"))
       self:SetTitle(self:GetRolloverTitle())
       self:SetTitleRight(status)
     end,

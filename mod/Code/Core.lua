@@ -502,7 +502,7 @@ if not NotificationPresets[M.NOTIFICATION] then
     id = M.NOTIFICATION,
     group = "Default",
     Title = T(594802000001, "Construction Complete"),
-    ItemText = T(594802000002, "<DisplayName>"),
+    ItemText = T(100525517456, "<DisplayName>"),
     Image = M.IMAGES .. "notification.png",
     FxAction = "UINotification",
     Expiration = 60000,

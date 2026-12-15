@@ -20,4 +20,14 @@ return PlaceObj('ModDef', {
 		"Code/Settings.lua",
 		"Code/Hooks.lua",
 	},
+	'loctables', {
+		{ filename = "Mod/WhenBuilt/Localization/Brazilian.csv", language = "Brazilian" },
+		{ filename = "Mod/WhenBuilt/Localization/French.csv", language = "French" },
+		{ filename = "Mod/WhenBuilt/Localization/German.csv", language = "German" },
+		{ filename = "Mod/WhenBuilt/Localization/Polish.csv", language = "Polish" },
+		{ filename = "Mod/WhenBuilt/Localization/Russian.csv", language = "Russian" },
+		{ filename = "Mod/WhenBuilt/Localization/Schinese.csv", language = "Schinese" },
+		{ filename = "Mod/WhenBuilt/Localization/Spanish.csv", language = "Spanish" },
+		{ filename = "Mod/WhenBuilt/Localization/Turkish.csv", language = "Turkish" },
+	},
 })
