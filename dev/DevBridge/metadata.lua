@@ -1,6 +1,6 @@
 return PlaceObj('ModDef', {
 	'title', "Dev Bridge (local only)",
-	'description', "Runs Lua sent by tools/sm.ts and turns on developer mode. Never publish.",
+	'description', "Runs Lua sent by tools/sm.ts, turns on developer mode, and never flags itself in an error popup. Never publish.",
 	'id', "PreconfigurerDevBridge",
 	'author', "toverux",
 	'version', 1,

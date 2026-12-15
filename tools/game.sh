@@ -12,9 +12,10 @@ LOGS="$APPDATA/logs"
 
 pid() { pgrep -x Mars.exe || true; }
 
+# -nointro skips the boot logos, which play before mods load.
 start() {
   [ -n "$(pid)" ] && { echo "already running: $(pid)"; return; }
-  systemd-run --user --collect --quiet steam "steam://rungameid/$APPID"
+  systemd-run --user --collect --quiet steam -applaunch "$APPID" -nointro
   echo started
 }
 

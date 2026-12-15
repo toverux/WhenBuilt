@@ -138,5 +138,22 @@ end
 
 EnableDeveloperMode()
 
+-- Every map change outside the mod editor turns the console off and hides the dev menu (Mod.lua,
+-- CurrentMapChangeDone): turn them back on once the game's handler has run.
+function OnMsg.CurrentMapChangeDone()
+  CreateRealTimeThread(function()
+    SetGlobal("ConsoleEnabled", true)
+    if XShortcutsTarget and XShortcutsTarget.idMenubar then
+      XShortcutsTarget:SetUIVisible(true)
+    end
+  end)
+end
+
+-- A Lua error whose stack runs through a mod raises a "Mod Flagged" popup, once per mod. Every
+-- error in Lua the bridge runs has it on its stack, so it is marked as reported already.
+local reported = ReportedMods or {}
+reported[CurrentModId] = RealTime()
+SetGlobal("ReportedMods", reported)
+
 print("[DevBridge] polling", INBOX)
 FlushLogFile()
