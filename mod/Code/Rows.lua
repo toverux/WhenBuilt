@@ -142,7 +142,8 @@ end
 -- function of the site, which Ctrl+click or the gamepad's Y makes on every site of the building
 -- (M.Broadcast), as the game's rows do. row.broadcast, as the SETTINGS field: a label to reach
 -- instead, or false for a row that does neither, a picker (its items do it) or a control the game
--- does not broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines.
+-- does not broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines; a
+-- row whose update blanks its hint gets none.
 local function AddRow(parent, site, row)
   local broadcasts = row.broadcast ~= false
 
@@ -167,7 +168,7 @@ local function AddRow(parent, site, row)
         self:SetRolloverHintGamepad(row.hint_gamepad or T(594802000047, "<ButtonA> Change"))
         row.update(self, (View(site)))
 
-        if hints then
+        if hints and self:GetRolloverHint() ~= "" then
           self:SetRolloverHint(T {
             594802000044,
             "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
@@ -237,7 +238,9 @@ end
 local function PriorityRow(window, site, view, class, setting)
   AddCycleRow(window, site, setting, {
     title_align = "left",
-    hint = T(594802000010, "<left_click> Increase priority <right_click> Decrease priority"),
+    -- <left_click> Increase priority <right_click> Decrease priority<binding>, with no shortcut
+    -- line: the priority shortcut, pressed on a site, sets the site's construction priority.
+    hint = T { 567899375279, binding = "" },
     update = function(self, view)
       SetButtonIcon(
         self,
@@ -292,19 +295,30 @@ local function ButtonRow(window, site, view, class, setting)
 end
 
 -- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] = { icon, back,
--- title, color, text }, setting.title and the look's text its rollover. A title or text may be a
--- function of the View.
+-- title, color, text }, value being what setting.shows returns, or the setting's value;
+-- setting.title and the look's text its rollover. A title or text may be a function of the View.
+-- Under setting.overridden, the row has no hints.
 local function PolicyRow(window, site, view, class, setting)
   AddCycleRow(window, site, setting, {
     hint = T(594802000014, "<left_click> Change"),
     update = function(self, view)
-      local look = setting.looks[view[setting.key]]
+      local value = view[setting.key]
+      if setting.shows then
+        value = view[setting.shows](view)
+      end
+
+      local look = setting.looks[value]
       self:SetIcon(SECTIONS .. look[1])
       self:SetIconBack(SECTIONS .. look[2])
       self:SetTitle(Text(look[3], view))
       self:SetRolloverImageColor(look[4], true)
       self:SetRolloverTitle(Text(setting.title, view))
       self:SetRolloverText(Text(look[5], view))
+
+      if setting.overridden and setting.overridden(view) then
+        self:SetRolloverHint("")
+        self:SetRolloverHintGamepad("")
+      end
     end,
   })
 end
@@ -335,21 +349,29 @@ local function OvertimeRow(window, site, view, class, setting)
     title_align = "left",
     hint = T(594802000016, "<left_click> Toggle Heavy Workload"),
     update = function(self, view)
-      local on = view.overtime and not ActiveLaws.Policy_HeavyWorkload_Protection
+      -- Every working shift a Robots one, where the robot_shifts setting is on: sectionWorkshifts
+      -- disables the row then, and a disabled row takes no click.
+      local robots_only = M.SETTINGS_BY_KEY.robot_shifts
+        and view:HasAnyRobotShift()
+        and not view:HasShiftInState("open")
 
+      self:SetEnabled(not robots_only)
       self:SetIcon("UI/InfopanelRemaster/infopanel_workshift_time.png")
       self.idIcon:SetColumns(2)
       self.idIcon:SetRows(2)
       self.idIcon:SetColumn(1)
-      self.idIcon:SetRow(on and 2 or 1)
+      self.idIcon:SetRow(view.overtime and 2 or 1)
       self:SetTitle(T(701688904107)) -- Heavy Workload
       self:SetTitleRight(view:GetUIOvertimeText())
       self:SetRolloverTitle(T(701688904107)) -- Heavy Workload
       self:SetRolloverText(WithTags(T(435300397929), view)) -- Heavy Workload rollover
     end,
     change = function(step)
-      if step > 0 and not ActiveLaws.Policy_HeavyWorkload_Protection then
-        local value = not View(site).overtime
+      local on = View(site).overtime
+
+      -- Workplace:ToggleOvertime turns it on only where no law forbids it, and off always.
+      if step > 0 and (on or not ActiveLaws.Policy_HeavyWorkload_Protection) then
+        local value = not on
 
         return function(target)
           Params(target).overtime = value
@@ -390,11 +412,12 @@ local function UpdateSlots(row, site, view, shift, slots)
   end
 end
 
--- Shift states as the building's GetShiftState: "open", "closed", or "robots" (DLC alan), where the
--- robot_shifts setting is on.
+-- A shift's state, "open", "closed", or "robots" (DLC alan): the building's GetWorkshiftState,
+-- which the game's Ctrl+click compares, where the robot_shifts setting is on. Off, a copy can still
+-- carry robot_shifts, which the View returns and the row could not draw nor leave.
 local function ShiftState(view, shift)
-  if M.SETTINGS_BY_KEY.robot_shifts and view.IsRobotShift and view:IsRobotShift(shift) then
-    return "robots"
+  if M.SETTINGS_BY_KEY.robot_shifts then
+    return view:GetWorkshiftState(shift)
   end
   return view.closed_shifts[shift] and "closed" or "open"
 end
@@ -784,15 +807,14 @@ local CROP_SLOTS = 3 -- sectionCrop's slot count.
 local function CropRows(window, site, view)
   for n = 1, CROP_SLOTS do
     AddPickerRow(window, site, n, {
-      -- Crop hint: Select new crop, Ctrl+click Select in all.
-      hint = WithTags(T(369967558050), view),
-      hint_gamepad = WithTags(T(764818637741), view), -- Crop hint, gamepad
+      hint = WithTags(view:GetTextSelectNewCropRolloverHint(), view),
+      hint_gamepad = WithTags(view:GetTextSelectNewCropRolloverHintGamepad(), view),
       update = function(self, view)
-        local crop = CropPresets[view.selected_crop[n]]
+        local crop = view:GetCrop(n)
 
         self:SetIcon(crop and crop.icon or "UI/IconsRemaster/Buildings/crops_empty.tga")
         self.idIcon:SetColumns(2)
-        self:SetTitle(crop and crop.DisplayName or T(6864)) -- None
+        self:SetTitle(crop and crop.DisplayName or view:GetTextSelectNewCrop())
         self:SetRolloverTitle(T(594802000026, "Crop When Built"))
         self:SetRolloverText(crop and crop.Desc or view:GetTextNoCropRollover())
       end,
@@ -871,11 +893,9 @@ local function SpecializationRow(window, site)
     hint = T(703125928773), -- Specialization hint: Select, Ctrl+click Select in all Universities
     hint_gamepad = T(896744390747), -- Specialization hint, gamepad
     update = function(self, view)
-      local specialization = const.ColonistSpecialization[view.specialization]
-
       self:SetIcon(SECTIONS .. "traits.png")
       self:SetTitle(T(440284296071)) -- Training
-      self:SetTitleRight(specialization and specialization.display_name or T(669)) -- Auto
+      self:SetTitleRight(view:GetSpecialization())
       self:SetRolloverTitle(T(240)) -- Specialization
       self:SetRolloverText(
         T(241) -- Specialization rollover

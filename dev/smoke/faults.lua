@@ -1,6 +1,8 @@
 -- Smoke test: the error paths, by breaking settings at run time and restoring them.
 --   gone     validation disables a setting whose game method is gone: its row is absent, the other
 --            rows build, one log line, no failure, and the section says features are off.
+--   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
+--            shift draws open, with no failure, and a click closes it.
 --   failing  a setting raising an error is one failure and one log line, and the game's own result
 --            comes back whole (GetCopyParams).
 --   tag      a View getter raising an error in a text's tag leaves that tag empty, not the site's
@@ -39,7 +41,7 @@ local function Titles(site)
       titles[_InternalTranslate(win:GetTitle())] = true
     end
     if IsKindOf(win, "InfopanelText") then
-      titles.note = _InternalTranslate(win:GetText())
+      titles.note = TGetID(win:GetText())
     end
     for _, child in ipairs(win) do
       walk(child)
@@ -77,10 +79,54 @@ Expect(
 )
 Expect(titles[_InternalTranslate(T(172, "Priority"))], "gone: the other rows are missing")
 Expect(
-  (titles.note or ""):find("features are off", 1, true),
+  titles.note == 594802000042, -- <count> features are off
   "gone: the section does not say features are off"
 )
 Expect(not next(M.failures), "gone: recorded a failure")
+
+-- carried
+local robots = table.find_value(M.ALL, "key", "robot_shifts")
+if robots and IsDlcAvailable(robots.dlc) then
+  robots.check = function()
+    return "injected"
+  end
+  M.Validate()
+
+  local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+  local params = M.Params(site)
+  params.robot_shifts, params.closed_shifts = { true, false, false }, { false, false, false }
+
+  local window, shifts = XWindow:new({}, terminal.desktop), {}
+  sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+  local function walk(win)
+    if IsKindOf(win, "sectionWorkshiftsRow") then
+      shifts[#shifts + 1] = win
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+
+  local drawn = shifts[1] and shifts[1].idIcon:GetImage()
+  if shifts[1] then
+    shifts[1]:OnActivate(site, false)
+  end
+  local closed = M.View(site).closed_shifts[1]
+
+  window:delete()
+  DoneObject(site)
+  robots.check = nil
+  M.Validate()
+
+  Expect(
+    drawn == "UI/IconsRemaster/Sections/workshifts_active.tga",
+    "carried: shift 1 drew " .. tostring(drawn)
+  )
+  Expect(closed, "carried: a click left shift 1 open")
+  Expect(not next(M.failures), "carried: recorded a failure")
+end
 
 -- failing
 local reporting = config.DisableErrorReporting

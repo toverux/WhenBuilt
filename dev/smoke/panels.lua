@@ -217,6 +217,122 @@ for _, case in ipairs(RADIUS_CASES) do
   end
 end
 
+-- The row of site's When Built section whose title has id.
+local function FindRow(window, id)
+  local found
+  local function walk(win)
+    local text = IsKindOf(win, "InfopanelActiveSection") and win:GetTitle()
+    if text and text ~= "" and TGetID(text) == id then
+      found = found or win
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+  return found
+end
+
+-- Heavy Workload is disabled while every shift is a Robots one, as the game's row is.
+if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
+  for _, robots in ipairs { { true, true, true }, { true, false, false } } do
+    local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(150000, 470000), 0)
+    local params = WhenBuilt.Params(site)
+    params.robot_shifts, params.closed_shifts = robots, { false, false, false }
+
+    local window = XWindow:new({}, terminal.desktop)
+    sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+    local row = FindRow(window, 701688904107) -- Heavy Workload
+    local all = robots[2]
+
+    if not row or row:GetEnabled() == all then
+      failures[#failures + 1] = "MachinePartsFactory: with Robots shifts "
+        .. table.concat(table.map(robots, tostring), ",")
+        .. ", Heavy Workload is "
+        .. (row and (row:GetEnabled() and "enabled" or "disabled") or "missing")
+    end
+
+    window:delete()
+    DoneObject(site)
+  end
+end
+
+-- Under the law forbidding Heavy Workload, the row draws the value a site carries, and a click
+-- turns it off but never on, as the game's ToggleOvertime.
+local workload = LawDefs.Policy_HeavyWorkload_Protection
+if workload then
+  local active = ActiveLaws.Policy_HeavyWorkload_Protection
+  for _, carried in ipairs { true, false } do
+    local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(150000, 470000), 0)
+    WhenBuilt.Params(site).overtime = carried
+
+    ActiveLaws.Policy_HeavyWorkload_Protection = workload
+    local window = XWindow:new({}, terminal.desktop)
+    local ok, row, drawn = pcall(function()
+      sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+      local row = FindRow(window, 701688904107) -- Heavy Workload
+      local drawn = row and row.idIcon:GetRow()
+
+      if row then
+        row:OnActivate(site, false)
+      end
+      return row, drawn
+    end)
+    ActiveLaws.Policy_HeavyWorkload_Protection = active
+
+    local problem = not ok and tostring(row)
+      or not row and "is missing"
+      or drawn ~= (carried and 2 or 1) and "draws it wrong"
+      or WhenBuilt.View(site).overtime and "leaves it on after a click"
+
+    if problem then
+      failures[#failures + 1] = "MachinePartsFactory: under Policy_HeavyWorkload_Protection, with "
+        .. "Heavy Workload "
+        .. tostring(carried)
+        .. ", the row "
+        .. problem
+    end
+
+    window:delete()
+    DoneObject(site)
+  end
+end
+
+-- Under the law forbidding services in connected Domes, the service row looks forbidden and has no
+-- hints, as the game's, whatever the value set.
+local law = LawDefs.Policy_Services_DomeFocused
+if law then
+  local active = ActiveLaws.Policy_Services_DomeFocused
+  for _, allowed in ipairs { true, false } do
+    local site = PlaceConstructionSite(UICity, "DomeMicro", point(150000, 470000), 0)
+    WhenBuilt.Params(site).allow_service_in_connected = allowed
+
+    ActiveLaws.Policy_Services_DomeFocused = law
+    local window = XWindow:new({}, terminal.desktop)
+    local ok, err = pcall(sectionConstructionSite.WhenBuiltAddSections, window, site)
+    ActiveLaws.Policy_Services_DomeFocused = active
+
+    local row = ok and FindRow(window, TGetID(Dome.GetUIServiceInConnectedText()))
+
+    if
+      not row
+      or row.idIcon:GetImage() ~= "UI/IconsRemaster/Sections/service_in_connected_domes_off.png"
+      or row:GetRolloverHint() ~= ""
+      or row:GetRolloverHintGamepad() ~= ""
+    then
+      failures[#failures + 1] = "DomeMicro: under Policy_Services_DomeFocused, with services "
+        .. tostring(allowed)
+        .. ", the service row "
+        .. (row and "looks allowed or has hints" or "is missing " .. tostring(err or ""))
+    end
+
+    window:delete()
+    DoneObject(site)
+  end
+end
+
 return (#failures == 0 and "PASS" or "FAIL")
   .. " panels of "
   .. count

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Tripwire for game updates: the game rules the mod's Ctrl+click mirrors, read in the game's
-// source (ModTools/Src). Each pin that no longer holds prints the mod code to look at.
+// Tripwire for game updates: the game rules the mod's rows and Ctrl+click mirror, read in the
+// game's source (ModTools/Src). Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -69,6 +69,9 @@ for (const entry of settings.split(/\bkey = "/).slice(1)) {
   }
 }
 
+const serviceHintBlanked =
+  /if ActiveLaws\.Policy_Services_DomeFocused then\s*(--[^\n]*\s*)?self:SetRolloverHint\(""\)/;
+
 const pins: [boolean, string][] = [
   [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
@@ -93,6 +96,33 @@ const pins: [boolean, string][] = [
       ),
     'the priority button no longer drops its broadcast on a building built only once: check ' +
       'BuiltOnlyOnce in AddRow, mod/Code/Rows.lua',
+  ],
+  [
+    serviceHintBlanked.test(files.get('Lua/XDef/sectionDome.generated.lua') ?? ''),
+    "sectionDome's service row no longer blanks its hint under Policy_Services_DomeFocused: " +
+      'check overridden on allow_service_in_connected, mod/Code/Settings.lua',
+  ],
+  [
+    (files.get('Lua/XDef/sectionWorkshifts.generated.lua') ?? '').includes(
+      'self:SetEnabled(not (building.HasAnyRobotShift and ' +
+        'building:HasAnyRobotShift() and not building:HasShiftInState("open")))',
+    ),
+    'Heavy Workload no longer disables while every shift is a Robots one: check SetEnabled in ' +
+      'OvertimeRow, mod/Code/Rows.lua',
+  ],
+  [
+    (files.get('Lua/XDef/sectionWorkshifts.generated.lua') ?? '').includes(
+      'local on = building.overtime',
+    ),
+    "Heavy Workload no longer draws its icon from the building's overtime alone: check " +
+      'update in OvertimeRow, mod/Code/Rows.lua',
+  ],
+  [
+    body('Lua/Buildings/Workplace.lua', 'Workplace:ToggleOvertime').includes(
+      'if not old_overtime and ActiveLaws.Policy_HeavyWorkload_Protection then return end',
+    ),
+    'Workplace:ToggleOvertime no longer refuses only turning Heavy Workload on under ' +
+      'Policy_HeavyWorkload_Protection: check change in OvertimeRow, mod/Code/Rows.lua',
   ],
 ];
 

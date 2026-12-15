@@ -37,7 +37,7 @@ Outside the repo:
 
 ## Commands
 
-- `mise check`: read-only, no game: Lua format and syntax, the language tables and game string ids (`tools/strings.ts`), `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), `tools/pins.ts` (fails on a game rule Ctrl+click mirrors that the game's source no longer holds), and the store texts' copy in `mod/metadata.lua`. `mise fix` formats the Lua and copies the store texts.
+- `mise check`: read-only, no game: Lua format and syntax, the language tables and game string ids (`tools/strings.ts`), `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), `tools/pins.ts` (fails on a game rule the rows or Ctrl+click mirror that the game's source no longer holds), and the store texts' copy in `mod/metadata.lua`. `mise fix` formats the Lua and copies the store texts.
 - `bun tools/sm.ts '<lua>'` (or `-f file.lua`, `-` for stdin): evaluates Lua in the running game; statements need `return`. Exit 1 on a Lua error or no reply.
 - `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload` (re-runs `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke`, `verify` (cold restart, fixture, smoke, `mise check`, a log free of mod errors), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
 - `mise images:optimize`: after an `art/` script rewrites an image.
@@ -70,8 +70,10 @@ The dev loop:
 
 The code:
 
-- A new setting is a `SETTINGS` entry, its row (`Rows.lua`) and a `dev/smoke/place.lua` case. Read through the View, running the building class's own methods on it; apply through the setter the building's own UI calls. Copy game logic only for values the building sets in `Init`/`GameInit` (a `SETTINGS` `initial`).
-- A game update renaming what a setting uses is expected: `Validate` disables that setting with one log line. Name every method an entry calls on the building in its `get`, `set`, `toggle` or `needs`, so validation sees it.
+- A new setting is a `SETTINGS` entry, its row (`Rows.lua`) and a `dev/smoke/place.lua` case.
+- Reuse before copying: take a row's values, looks, conditions and texts from the building's getters, its control (`Lua/XDef/`) or its class methods run on the View, and apply through the setter its UI calls: a subclass or DLC overrides what a copy misses (`FungalFarmBase`'s crop texts). Copy only what is out of reach: an `Init`/`GameInit` value (a `SETTINGS` `initial`), code inline in a section or file-local, a method with side effects or reading state a site lacks.
+- Check a rule against what else moves its value: laws (`ActiveLaws`), a DLC overriding the method or adding a state (alan's Robots shifts), settings sharing its fields, and a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it. Give each interaction a `dev/smoke` case; pin a copied rule in `tools/pins.ts`.
+- A game update renaming what a setting uses is expected: `Validate` disables that setting with one log line. Name every method an entry calls on the building in its `get`, `set`, `toggle`, `shows` or `needs`, so validation sees it.
 - Run mod code the game calls under `M.Guard`, and return the game's own result from every hook; a hook answering in the game's place (the site's range preview) falls back to it. The mod's log lines start `When Built:`.
 - A class method wrapper survives both load orders: at startup mods run before classes are built (the built class is a new table; combined methods like `Init` are its own), a reload after. Wrap once; reach mutable hooks through the class global. A wrapper a reload adds, or a renamed `Hook` (its name is the wrap-once key), reaches subclasses only after a restart.
 - Never use `CurrentModPath`: it breaks on Steam and Paradox installs.

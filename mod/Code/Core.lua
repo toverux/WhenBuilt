@@ -516,7 +516,7 @@ end
 ---- Validation -----------------------------------------------------------------
 
 -- Why the setting cannot work in this game, or nil: a class it names is gone, or a method it calls
--- by name (get, set, toggle, needs), its button class or status getter, or what its check()
+-- by name (get, set, toggle, shows, needs), its button class or status getter, or what its check()
 -- reports. Lookups run on built classes, which hold inherited methods.
 local function Broken(setting)
   if setting.dlc and not IsDlcAvailable(setting.dlc) then
@@ -524,7 +524,7 @@ local function Broken(setting)
   end
 
   local classes = type(setting.class) == "table" and setting.class or { setting.class }
-  local methods = { setting.get, setting.set, setting.toggle }
+  local methods = { setting.get, setting.set, setting.toggle, setting.shows }
   for _, name in ipairs(setting.needs or empty_table) do
     methods[#methods + 1] = name
   end

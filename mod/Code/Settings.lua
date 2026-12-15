@@ -9,15 +9,18 @@
 --   gather    gather(bld) for GetCopyParams (default: get, or the field); false: copies leave it.
 --   initial   initial(view, class): the value the building sets itself in Init or GameInit.
 --   whole     also set from a site joining a built building as a part of it.
+--   shows     the building's getter whose result picks a PolicyRow's look (default: the value).
+--   overridden overridden(view): a law decides in the value's place; the row shows no hints, as
+--             the game's does, and a click still sets the value.
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
 --             the building's own); false where the game's control does not broadcast.
---   needs     other methods of the building its functions call, checked like get/set/toggle.
+--   needs     other methods of the building its functions call, checked like get/set/toggle/shows.
 --   check     check(): why it cannot work in this game, beyond the names above, or nil.
 --   dlc       the DLC it needs; without it the setting is skipped, not disabled.
 -- Validate (Core.lua) disables an entry whose names are gone from the game, so name every method an
--- entry calls on the building in get, set, toggle, or needs. The mod builds the table under Guard:
--- a vanilla name it reads failing leaves the mod without settings, logged, rather than failing the
--- file.
+-- entry calls on the building in get, set, toggle, shows, or needs. The mod builds the table under
+-- Guard: a vanilla name it reads failing leaves the mod without settings, logged, rather than
+-- failing the file.
 
 local M = WhenBuilt
 
@@ -284,6 +287,11 @@ local function Settings()
       when = LifeSupport,
       broadcast = "DomeBuildings",
       toggle = "ToggleServiceInConnected",
+      shows = "AllowsServiceFromConnected",
+      -- sectionDome's hint, blank under the law that forbids services in connected Domes.
+      overridden = function()
+        return ActiveLaws.Policy_Services_DomeFocused
+      end,
       needs = { "GetUIServiceInConnectedText", "GetUIServiceInConnected" },
       title = ServiceInConnected,
       looks = {
@@ -322,6 +330,10 @@ local function Settings()
         "ShowCropSelector",
         "GetCropsAvailable",
         "GetInfopanelSelectorItems",
+        "GetCrop",
+        "GetTextSelectNewCrop",
+        "GetTextSelectNewCropRolloverHint",
+        "GetTextSelectNewCropRolloverHintGamepad",
         "GetTextNoCropRollover",
         "SetCrop",
       },
@@ -393,7 +405,7 @@ local function Settings()
       class = "MartianUniversityBase",
       row = M.SpecializationRow,
       set = "SetTrainedSpecialization",
-      needs = { "GetInfopanelSelectorItems" },
+      needs = { "GetInfopanelSelectorItems", "GetSpecialization" },
     },
     {
       key = "closed_residence_slots",
@@ -438,7 +450,9 @@ local function Settings()
       apply = false,
       needs = {
         "CanUseRobots",
-        "IsRobotShift",
+        "GetWorkshiftState",
+        "HasAnyRobotShift",
+        "HasShiftInState",
         "IsRobotsOnly",
         "GetEmptyRobotSlotProps",
         "GetWorkshiftUIRow",
