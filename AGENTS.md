@@ -5,7 +5,7 @@
 ## Project overview
 
 When Built, a Surviving Mars: Relaunched mod (id `WhenBuilt`, repo `toverux/WhenBuilt`, checked out as `Preconfigurer`): set a construction site's building settings (priority, shifts, ranges, ...) before it is built; optionally notify when it completes.
-Its "When Built" section in the site's infopanel edits `site.copy_params`, which the game applies on completion (`ConstructionSite:Complete`); ADR 0001 says why.
+Its "When Built" section in the site's infopanel edits `site.copy_params`, which the game applies on completion (`ConstructionSite:Complete`); ADR 0003 says why.
 
 ## Standing goals
 
@@ -100,7 +100,7 @@ What the mod writes into a save stays harmless without the mod and readable by e
 
 - Without the mod, a save loads after the game's missing-mod warning; sites complete with what the game copies itself (README, "Removing the mod"), and the mod's keys drop.
 - A `copy_params` key keeps its name and value shape across releases; a release reads every shape an earlier one wrote.
-- A change to what the mod writes is done when the game has shown a save written with the mod loading without it, and one from the previous release loading in the new code.
+- A change to what the mod writes is done when the game has shown a save written with the mod loading without it, and one from the previous release loading in the new code: `/wb-save-safety`.
 
 ## Boundaries
 

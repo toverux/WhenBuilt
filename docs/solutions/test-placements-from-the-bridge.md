@@ -18,7 +18,7 @@ tags: [smoke, bridge, placement, fixture, freight]
 
 - Buildings placed at y=760000 on the fixture map land off the object hex grid: freight lines there never join. `freight.lua` places its lines at y=300000.
 - A site outside every drone controller's range shows "Outside Drone controller range": quick-build a `DroneHub` nearby.
-- Dome sites are `ConstructionSiteWithHeightSurfaces`, absent from `labels.ConstructionSite`: keep the handle `PlaceConstructionSite` returns.
+- Dome sites (`labels.ConstructionSiteWithHeightSurfaces`) and freight lines (`labels.FreightStationConstructionSite`) are absent from `labels.ConstructionSite`: keep the handle `PlaceConstructionSite` returns.
 - `instant_build` templates (depots, rockets, pods, dumps) complete on placement, even paused: they never have a site panel.
 - Spires (`dome_spot == "Spire"`, such as WaterReclamationSystem) error in `GameInit` outside a dome; CrystalStatue and landscape sites raise errors of the game's own too.
 - Force-completing every template crashes the game natively on the `LandscapeLake` prefab.

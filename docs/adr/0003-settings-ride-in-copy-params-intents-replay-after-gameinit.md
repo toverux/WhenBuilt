@@ -1,0 +1,24 @@
+---
+date: 2026-12-15
+status: accepted
+---
+
+# Settings ride in the site's copy_params, intents replay after GameInit
+
+## Context
+
+Replaces ADR 0001, which kept settings with no state before the building exists (upgrades, build orders, occupants) out of scope. A construction site has no building yet, so its settings need a home until completion. The game already has one: `ConstructionSite.copy_params`, which the Copy button and destroyed-building rebuilds fill and `ConstructionSite:Complete` applies through the building's `ApplyCopyParams`. The alternative was a table the mod owns, applied by its own hook.
+
+A player who knows a building will need its upgrades has to come back once it completes and click each. An upgrade exists only as construction on the built building, so it has no field to preset. The live alternative was folding the upgrade cost into the site's construction cost, which rewrites a cost the game reads in many places and bypasses its cancel and refund.
+
+## Decision
+
+The mod writes every setting into `site.copy_params` and applies only the keys the game does not apply itself, after the building's `GameInit`. A setting with no pre-build state rides as an intent under a key of the mod's own and is replayed through the game's own action after `GameInit`, as the player would click it: `queued_upgrades` through `ConstructUpgrade`, so the game's rules, other mods' rules, and its cancel and refund all apply. Occupants stay out of scope.
+
+## Consequences
+
+- A save made with the mod still gets the settings the game copies once the mod is removed; the README's "Removing the mod" lists them, and the rest drop.
+- Copy and rebuild carry the mod's keys too, through a `GetCopyParams` wrapper; an intent is gathered from the built building's state (an upgrade built and on, or under construction and not canceled).
+- The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game, not by the mod. An intent's key never takes a name the View reads from the template (`upgrades`).
+- A replay checks state first where the game's action toggles: `ConstructUpgrade` cancels an upgrade already under construction.
+- Build orders are listed in the README's "Not covered yet".

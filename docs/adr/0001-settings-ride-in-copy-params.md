@@ -1,6 +1,6 @@
 ---
 date: 2026-12-14
-status: accepted
+status: superseded by 0003
 ---
 
 # Settings ride in the site's copy_params
