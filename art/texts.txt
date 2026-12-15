@@ -4,7 +4,7 @@
 
 title = When Built
 
-# Preview (square)
+# Preview (16:9, the screenshots' size)
 tagline = Set up a building / while it is still / a construction site
 details = Priority, shifts, slots, / policies, crops... / applied when it is built.
 

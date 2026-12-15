@@ -1,5 +1,5 @@
 """The store images. Usage: python3 art/store.py (after art/unpack.sh, art/icons.py and art/cut.py)
-Writes mod/Images/preview.jpg (1024x1024) and mod/Images/screenshot-1..4.jpg (1920x1080), each
+Writes mod/Images/preview.jpg and mod/Images/screenshot-1..4.jpg, all 1920x1080, each
 under the 1 MB the Steam upload allows. Texts come from art/texts.txt."""
 
 import os
@@ -121,22 +121,25 @@ def recolour(icon, dark=(23, 35, 48), light=(226, 210, 178)):
   return Image.fromarray(np.dstack([rgb, a[..., 3]]).astype(np.uint8), 'RGBA')
 
 def preview():
-  c = background('dome-night-2', (1024, 1024), .3)
-  shade(c, (0, 0, 640, 1024), 205, 0)
+  """16:9 like the screenshots: Paradox Mods covers it into a 16:9 frame, and the game's Mod Manager
+    fits it into one."""
+  c = background('dome-night-2', (1920, 1080), .3)
+  shade(c, (0, 0, 1240, 1080), 215, 0)
 
   p = cut('panel-site')
-  p = p.resize((round(p.width * 690 / p.height), 690), Image.LANCZOS)
-  place(c, p, (1024 - p.width - 34, 290))
+  p = p.resize((round(p.width * 960 / p.height), 960), Image.LANCZOS)
+  place(c, p, (1920 - p.width - 70, 60))
 
   badge = hexagon('on', cut('badge'))
-  c.alpha_composite(badge.resize((150, round(150 * badge.height / badge.width)), Image.LANCZOS),
-           (44, 52))
-  text(c, (44 + 150 + 22, 52 - 172 // 14), TEXTS['title'], font(172), TITLE_BLUE)
+  c.alpha_composite(badge.resize((230, round(230 * badge.height / badge.width)), Image.LANCZOS),
+           (70, 70))
+  title = fitted(TEXTS['title'], 236, max_w=1920 - p.width - 70 - 40 - (70 + 230 + 34))
+  text(c, (70 + 230 + 34, 70 + 4 - title.size // 14), TEXTS['title'], title, TITLE_BLUE)
 
   for i, l in enumerate(TEXTS['tagline'].split(' / ')):
-    text(c, (48, 318 + i * round(70 * 1.13)), l, font(70))
+    text(c, (76, 410 + i * round(104 * 1.13)), l, font(104))
   for i, l in enumerate(TEXTS['details'].split(' / ')):
-    text(c, (48, 612 + i * round(38 * 1.2)), l, font(38, bold=True), SOFT)
+    text(c, (76, 820 + i * round(58 * 1.2)), l, font(58, bold=True), SOFT)
 
   return c
 
