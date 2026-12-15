@@ -1,6 +1,7 @@
 ---
 name: wb-translate
-description: Translate the mod's `T` strings into its language tables in `mod/Localization/`. Use when a `T` string is added, reworded or removed, when adding a language, or when `bun tools/strings.ts --check` fails.
+description: Translate the mod's `T` strings into every language table of `mod/Localization/`.
+disable-model-invocation: true
 ---
 
 # Translating the mod's strings

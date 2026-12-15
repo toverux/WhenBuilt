@@ -33,6 +33,7 @@ Bars every change is held to, in a review as much as in the work:
 Outside the repo:
 
 - Game: `~/.local/share/Steam/steamapps/common/Project Spark/` (appid 3215050, Proton). Its Lua source, the API reference: `<game>/ModTools/Src/`; modding docs: `<game>/ModTools/Docs/*.md.html`.
+- `~/Documents/Dev/smr-source`: the game's Lua, one commit per game version: diff two to see what an update changed.
 - `%AppData%`: `~/.local/share/Steam/steamapps/compatdata/3215050/pfx/drive_c/users/steamuser/AppData/Roaming/Surviving Mars Relaunched/`: `Mods/` (this repo's mods symlinked), `logs/`.
 
 ## Commands
@@ -44,7 +45,7 @@ Outside the repo:
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
 A commit message is a Conventional Commit, scoped by what it touches, scopeless when it spans several: `core` (View, hooks, guards, logging), `rows`, `settings`, `broadcast`, `notify`, `i18n`, `art`, `store`, `smoke`, `bridge`, `tools`, `agents` (agent files, skills, loop config). A README, ADR or solution change is a scopeless `docs:`.
-After a game update: `game.sh verify`, then the game's revision into `lua_revision` and `saved_with_revision` (`mod/metadata.lua`).
+After a game update: `/wb-game-update`, which only the user can run: ask for it.
 
 ## Glossary
 
@@ -87,7 +88,7 @@ The strings:
 - Read game text from the game where it is data: a section class's `Title` or `RolloverText`, the class's text getter run on the View. Text the game builds inline is `T(id)`, the game's id with no English, and a short comment naming it: the game shows its own wording by id, in the player's language. `WithTags(text, view)` (`Rows.lua`) fills a game text's tags from the View, as the building's getters and fields would; `T{id, tag = value}` or WithTags' params are only for a tag the mod computes.
 - A mod string is `T(id, "English")`, taking the next id after the highest `5948020000xx` in `mod/Code/`, and only for what the game has no words for: the mod's own concepts (When Built, Notify, Ctrl+click on sites, its failures). It says what the mod does and leaves every game mechanic to the game's text.
 - English is simple, fluent, active, in the game's words for its concepts: a row name or button title in Title Case, a hint line an imperative after its click tag (`<left_click> Toggle`). No semicolons. A thing keeps one name everywhere; a description stays true at every value. A number joins its unit with U+00A0.
-- A `T` string added, reworded or removed reaches every table of `mod/Localization/` in the same change, through the `wb-translate` skill.
+- A `T` string added, reworded or removed reaches every table of `mod/Localization/` in the same change, through `/wb-translate`, which only the user can run: ask for it.
 
 ## Save safety
 
