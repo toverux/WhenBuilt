@@ -19,13 +19,16 @@ start() {
   echo started
 }
 
+# The Mod Editor runs as a second Mars.exe: pid lists one per line, and each is stopped.
 stop() {
   local p; p="$(pid)"
 
   [ -z "$p" ] && { echo "not running"; return; }
-  kill "$p"
+  # shellcheck disable=SC2086 # one PID per word
+  kill $p
   for _ in $(seq 1 30); do [ -z "$(pid)" ] && { echo stopped; return; }; sleep 1; done
-  kill -9 "$p" 2>/dev/null || true
+  # shellcheck disable=SC2086
+  kill -9 $p 2>/dev/null || true
   echo killed
 }
 
