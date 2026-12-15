@@ -14,9 +14,9 @@ return PlaceObj('ModDef', {
 		PlaceObj('ModScreenshot', { 'path', "Mod/WhenBuilt/Images/screenshot-4.jpg" }),
 	},
 	'version_major', 1,
-	'version_minor', 0,
-	'version', 6,
-	'last_changes', "First release.",
+	'version_minor', 1,
+	'version', 7,
+	'last_changes', "Queue a building's upgrades from its construction site: their construction starts when the building is complete.\nCopying a building, or rebuilding a destroyed one, also queues the upgrades the original has on or under construction.",
 	'lua_revision', 411514,
 	'saved_with_revision', 411514,
 	'code', {
@@ -37,5 +37,5 @@ return PlaceObj('ModDef', {
 	},
 	'steam_id', "3856617054",
 	'pdx_id', 172286,
-	'pdx_version', "4",
+	'pdx_version', "5",
 })
