@@ -23,7 +23,8 @@ tags: [smoke, bridge, placement, fixture, freight]
 - Spires (`dome_spot == "Spire"`, such as WaterReclamationSystem) error in `GameInit` outside a dome; CrystalStatue and landscape sites raise errors of the game's own too.
 - Force-completing every template crashes the game natively on the `LandscapeLake` prefab.
 - A probe building freight lines can leave `FreightStationPart` objects with no parent, which break later placements (`FreightStation.lua:134`): delete them with `ResolveMap(UICity):MapGet("map", "FreightStationPart")`.
-- `site:Complete(true)` updates labels on the next tick.
+- `site:Complete(true)` updates labels on the next tick, and `site:SetUIWorking` updates `auto_connect` after the call returns: act in one bridge call, read the result in the next.
+- A placed site joins `labels.ConstructionSite` by itself, shortly after placement. One added by hand stays in the label once deleted, and the dead entry breaks later label loops (`HexAxialDistance` returns nil).
 
 ## Prevention
 
