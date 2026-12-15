@@ -47,8 +47,11 @@ wait_bridge() {
   return 1
 }
 
+# The current session's game log.
+newest_log() { ls -t "$LOGS"/Mars.exe-*.log | head -1; }
+
 log() {
-  local file; file="$(ls -t "$LOGS"/Mars.exe-*.log | head -1)"
+  local file; file="$(newest_log)"
 
   echo "== $file"
   if [ -n "${1:-}" ]; then grep -n -E "$1" "$file" || true; else tail -40 "$file"; fi
@@ -57,7 +60,7 @@ log() {
 # Waits up to $2 seconds for the "[DevBridge] <marker>" line a real-time thread prints, and prints
 # what follows the marker on it.
 await_marker() {
-  local marker="$1" file; file="$(ls -t "$LOGS"/Mars.exe-*.log | head -1)"
+  local marker="$1" file; file="$(newest_log)"
 
   for _ in $(seq 1 "$2"); do
     local line; line="$(grep -h "\[DevBridge\] $marker" "$file" || true)"
@@ -101,9 +104,12 @@ save_game() {
 # error and a FAIL line, which smoke's FAIL test catches.
 step() { bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"; }
 
+# Smoke runs paused under the play harness (dev/play.lua): a popup or disaster cannot reach it.
 smoke() {
   local out=""
 
+  bun "$HERE/sm.ts" -f "$HERE/../dev/play.lua" >/dev/null
+  bun "$HERE/sm.ts" 'WhenBuiltPlay.Begin("pause") return true' >/dev/null
   out+=$'\n'"$(step place)"
   sleep 2
   out+=$'\n'"$(step check)"
@@ -123,6 +129,7 @@ smoke() {
   out+=$'\n'"$(SM_TIMEOUT_MS=30000 step defaults)"
   out+=$'\n'"$(step faults)"
   out+=$'\n'"$(step health)"
+  bun "$HERE/sm.ts" 'WhenBuiltPlay.End() return true' >/dev/null || out+=$'\n'"FAIL play: no result"
 
   printf '%s\n' "${out#$'\n'}" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
   case "$out" in *FAIL*) return 1 ;; esac
@@ -151,7 +158,7 @@ fixture() {
 # runs through Mod/WhenBuilt/, except faults.lua's injected one.
 mod_errors() {
   bun "$HERE/sm.ts" 'FlushLogFile() return true' >/dev/null
-  local file; file="$(ls -t "$LOGS"/Mars.exe-*.log | head -1)"
+  local file; file="$(newest_log)"
   awk '
     /^\[LUA ERROR\]/ { if (head != "" && mod && head !~ /injected/) print head; head = $0; mod = 0; next }
     head != "" && /Mod\/WhenBuilt\// { mod = 1 }
@@ -188,6 +195,26 @@ dismiss() {
     return n'
 }
 
+# Runs a Lua file that starts WhenBuiltPlay.Watch, then prints the watch's lines as the game logs
+# them, until its end line.
+watch() {
+  local file; file="$(newest_log)"
+  local from; from=$(($(wc -l <"$file") + 1))
+
+  bun "$HERE/sm.ts" -f "$1" >/dev/null || return 1
+  local line
+  exec 3< <(tail -n "+$from" -F "$file" 2>/dev/null)
+  TAILING=$! # Global: the trap runs after the function has returned.
+  trap 'kill "$TAILING" 2>/dev/null || true' EXIT INT TERM
+
+  while IFS= read -r line <&3; do
+    case "$line" in
+      "WBPLAY end"*) printf '%s\n' "${line#WBPLAY }"; break ;;
+      "WBPLAY "*) printf '%s\n' "${line#WBPLAY }" ;;
+    esac
+  done
+}
+
 shot() {
   local name="${1:-shot}-$(date +%H%M%S)"
 
@@ -215,13 +242,14 @@ case "${1:-}" in
   reload) reload ;;
   fixture) fixture ;;
   smoke) smoke ;;
+  watch) watch "$2" ;;
   verify) verify ;;
   errors) mod_errors ;;
   dismiss) dismiss ;;
   log) log "${2:-}" ;;
   shot) shot "${2:-}" "${3:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload|fixture|smoke|verify|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload|fixture|smoke|watch file.lua|verify|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
     exit 2
     ;;
 esac

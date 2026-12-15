@@ -27,6 +27,7 @@ Bars every change is held to, in a review as much as in the work:
 - `dev/DevBridge/`: dev-only mod running the Lua `tools/sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console). Never publish it.
 - `dev/smoke/`: the in-game test. `place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths. `health.lua`: fails on a disabled setting or a recorded failure.
 - `dev/release.lua`: the bridge side of `/wb-release`, uploading through the game's Mod Editor.
+- `dev/play.lua`: the play harness (`WhenBuiltPlay`): game time with no popup pause or disaster, scene helpers, a watch streaming state changes to the log; `game.sh smoke` runs under it, and `/wb-play` drives it.
 - `art/`: the scripts behind every image in `mod/Images/`; read its `AGENTS.md` before changing one. `art/fpk.py` unpacks the game's `.fpk` packs.
 - `docs/adr/`, `docs/solutions/`: decisions and learnings; search them before diagnosing or re-deciding. `docs/agents/cantrips-loop.md`: where the cantrips skills keep specs and tickets.
 - `docs/store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`.
@@ -41,7 +42,7 @@ Outside the repo:
 
 - `mise check`: read-only, no game: Lua format and syntax, the language tables and game string ids (`tools/strings.ts`), `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), `tools/pins.ts` (fails on a game rule the rows or Ctrl+click mirror that the game's source no longer holds), and the store texts' copy in `mod/metadata.lua`. `mise fix` formats the Lua and copies the store texts.
 - `bun tools/sm.ts '<lua>'` (or `-f file.lua`, `-` for stdin): evaluates Lua in the running game; statements need `return`. Exit 1 on a Lua error or no reply.
-- `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload` (re-runs `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke`, `verify` (cold restart, fixture, smoke, `mise check`, a log free of mod errors), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
+- `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload` (re-runs `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke`, `verify` (cold restart, fixture, smoke, `mise check`, a log free of mod errors), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `watch file.lua` (runs a file starting `WhenBuiltPlay.Watch`, prints its lines until it ends: run it under Monitor), `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
 - `mise images:optimize`: after an `art/` script rewrites an image.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
@@ -64,6 +65,7 @@ The dev loop:
 - Drive the game through `game.sh` and `sm.ts`. Computer use is for input the bridge cannot produce (UI clicks, keys): stop and ask for it.
 - `XCreateRolloverWindow(row, gamepad, true)` then `game.sh shot` shows a row's hint for mouse or gamepad, with no real input; a gamepad one keeps the UI in gamepad style until a restart, so take it last.
 - `stop` loses unsaved state: use it at the main menu or on a throwaway save. It, `restart` and `verify` kill the game every session on this repo shares: with another session at work, ask the user first.
+- Close the game with `game.sh stop` once your work no longer needs it, under the rule above.
 - A new local mod is discovered only at startup. From the bridge, with `d = g_ModManager:GetAllModData(id)[1]`: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread, which loads it live.
 - Test saves are throwaway; use cheats (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, a deleted hub's drones too (`OrphanDrone` label): hundreds of them stall the game for minutes whenever buildings complete.
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
