@@ -11,6 +11,7 @@
 --   their text for Paradox.
 -- - image: Steam fits the preview into a square tile, Paradox Mods crops it to fill a 16:9 frame:
 --   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg (art/store.py makes both).
+-- - version: every save of the ModDef adds 1 to its version in memory, so the file's is restored.
 -- An upload that saves the ModDef (a first upload, a Paradox one) rewrites metadata.lua and
 -- items.lua from memory, in the game's own format.
 
@@ -25,12 +26,14 @@ local function Mod()
   end
 end
 
--- Opens the Mod Editor, which the upload ops need, and keeps the file's description and image.
+-- Opens the Mod Editor, which the upload ops need, and keeps the file's description, image and
+-- version. The editor takes up to a minute to open, past the bridge's reply timeout.
 function R.open()
   local mod = Mod()
 
   R.description = R.description or mod.description
   R.image = R.image or mod.image
+  R.version = R.version or mod.version
 
   if type(next(mod.tags)) == "string" then
     local names = {}
@@ -51,10 +54,15 @@ function R.open()
 end
 
 -- Starts an upload; the editor then asks for confirmation. store: "steam" or "paradox".
+-- Answers "editor not open yet" until open() has opened it: the upload needs its window.
 function R.upload(store)
   local mod = Mod()
 
-  assert(R.editor, "WBRelease.open() first")
+  if not R.editor then
+    return "editor not open yet"
+  end
+
+  mod.version = R.version
 
   if store == "paradox" then
     mod.description = R.description:gsub("<h OpenUrl [^>]*>(.-)</h>", "%1")

@@ -54,8 +54,10 @@ cp mod/metadata.lua mod/items.lua /tmp/
 tools/game.sh restart && tools/game.sh wait
 bun tools/sm.ts -f dev/release.lua
 bun tools/sm.ts 'return WBRelease.open()'
-bun tools/sm.ts 'return WBRelease.upload("paradox")'
+until bun tools/sm.ts 'return WBRelease.upload("paradox")' | grep -q confirm; do sleep 5; done
 ```
+
+The Mod Editor takes up to a minute to open: until it has, `upload` answers "editor not open yet".
 
 Each upload asks for confirmation in the Mod Editor window: have the user click **Ok**, or click it with computer use where the user granted it.
 Paradox has succeeded when `WBRelease.state()`'s `pdx_version` went up; `tools/game.sh log 'was not uploaded'` shows a failure, its reason only in the editor's dialog.
