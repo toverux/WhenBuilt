@@ -251,10 +251,37 @@ local function Modified(site, labels, view, key, value)
   return Modifiable.ModifyValueWithNonAppliedModifications(view, value, key, modifiers)
 end
 
+-- A text's tag <X>, as the building's ResolveValue reads it: GetX, else X. The building's own, the
+-- native GetProperty, answers nil on the View. A method X is left to the site: the game would call
+-- it with the site as self, unguarded.
+local function TagValue(view, id)
+  local getter = view["Get" .. id]
+  if type(getter) == "function" then
+    return getter(view)
+  end
+
+  local value = view[id]
+  if type(value) ~= "function" then
+    return value
+  end
+end
+
+-- A failed lookup fills the tag with nothing: on nil, the game would ask the site, whose value is
+-- not the building's.
+local function ResolveValue(view, id)
+  local ok, value = M.Guard("tag " .. id .. " (" .. view.class .. ")", TagValue, view, id)
+  if not ok then
+    return ""
+  end
+
+  return value
+end
+
 -- Read-only stand-in for the future building: its settings, then the value it sets itself (a
 -- setting's initial), then template, then class, with modifiers on modifiable properties.
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
--- setting's getter (setting.get) answers with the setting.
+-- setting's getter (setting.get) answers with the setting. A text bound to it (WithTags, Rows.lua)
+-- fills its tags from it.
 -- Returns view, class; nil for sites of anything but a building.
 local function View(site)
   local template = Template(site)
@@ -269,6 +296,7 @@ local function View(site)
     player = site.player,
     class = class.class,
     parent_dome = site.parent_dome,
+    ResolveValue = ResolveValue,
   }
 
   setmetatable(view, {

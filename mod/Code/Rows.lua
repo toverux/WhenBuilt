@@ -106,11 +106,15 @@ local function Guarded(phase, fn)
   return M.Guarded(phase .. " " .. (M.row_context or "row"), fn)
 end
 
--- A text (a T object) with its tags filled by params, wrapped by id: around a T object, the
--- rollover's context, the site, would fill them.
-local function WithTags(text, params)
-  params[1], params[2] = TGetID(text), TDevModeGetEnglishText(text)
-  return T(params)
+-- A text (a T object) with its tags filled as the building's would be: from params, the tags the
+-- mod computes, then from the View, then from the rollover's context, the site. Wrapped by id: the
+-- game fills the tags of a wrapped T object from its own context first, ahead of params.
+local function WithTags(text, view, params)
+  -- A fresh table, so a table passed by mistake (View's class) is never written into.
+  local t = table.copy(params)
+
+  t[1], t[2], t[3] = TGetID(text), TDevModeGetEnglishText(text), view
+  return T(t)
 end
 
 -- Takes a text, or a function of the View returning one.
@@ -235,8 +239,6 @@ local function PriorityRow(window, site, view, class, setting)
     title_align = "left",
     hint = T(594802000010, "<left_click> Increase priority <right_click> Decrease priority"),
     update = function(self, view)
-      local name = GetBuildingPriorityName(view.priority)
-
       SetButtonIcon(
         self,
         IPBUTTONS
@@ -246,12 +248,9 @@ local function PriorityRow(window, site, view, class, setting)
           )
       )
       self:SetTitle(T(172)) -- Priority
-      self:SetTitleRight(name)
+      self:SetTitleRight(view:GetUIPriority())
       self:SetRolloverTitle(T(594802000011, "Priority When Built"))
-      self:SetRolloverText(T {
-        370449987367, -- Priority rollover, with the priority
-        UIPriority = name,
-      })
+      self:SetRolloverText(WithTags(T(370449987367), view)) -- Priority rollover
     end,
   })
 end
@@ -259,8 +258,7 @@ end
 -- A building's top-bar toggle button (InfopanelButton) as a row: the button's own class gives its
 -- static look (setting.button.class), its OnContextUpdate and the building's <toggle>_Update its
 -- state. setting.button.status names the status getter (Get<status>) shown on the right, else
--- On/Off. The rollover gets the status and the value as parameters (WithTags), wrapped last, as
--- <toggle>_Update may replace it.
+-- On/Off. The rollover is bound to the View (WithTags) last, as <toggle>_Update may replace it.
 local function ButtonRow(window, site, view, class, setting)
   local button = setting.button
   local vanilla = button.class and g_Classes[button.class]
@@ -284,11 +282,7 @@ local function ButtonRow(window, site, view, class, setting)
         update(view, self)
       end
 
-      local text = self:GetRolloverText()
-      self:SetRolloverText(WithTags(text, {
-        [button.status or ""] = status,
-        [setting.key] = value,
-      }))
+      self:SetRolloverText(WithTags(self:GetRolloverText(), view))
       SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
       self:SetRolloverHint(T(594802000013, "<left_click> Toggle"))
       self:SetTitle(self:GetRolloverTitle())
@@ -341,8 +335,7 @@ local function OvertimeRow(window, site, view, class, setting)
     title_align = "left",
     hint = T(594802000016, "<left_click> Toggle Heavy Workload"),
     update = function(self, view)
-      local forbidden = ActiveLaws.Policy_HeavyWorkload_Protection
-      local on = view.overtime and not forbidden
+      local on = view.overtime and not ActiveLaws.Policy_HeavyWorkload_Protection
 
       self:SetIcon("UI/InfopanelRemaster/infopanel_workshift_time.png")
       self.idIcon:SetColumns(2)
@@ -350,15 +343,9 @@ local function OvertimeRow(window, site, view, class, setting)
       self.idIcon:SetColumn(1)
       self.idIcon:SetRow(on and 2 or 1)
       self:SetTitle(T(701688904107)) -- Heavy Workload
-      local status = forbidden and T(8884) or OnOff(on) -- Forbidden
-
-      self:SetTitleRight(status)
+      self:SetTitleRight(view:GetUIOvertimeText())
       self:SetRolloverTitle(T(701688904107)) -- Heavy Workload
-      self:SetRolloverText(T {
-        435300397929, -- Heavy Workload rollover, with its status
-        UIOvertimeText = status,
-        UIOvertimeForbiddenText = view:GetUIOvertimeForbiddenText(),
-      })
+      self:SetRolloverText(WithTags(T(435300397929), view)) -- Heavy Workload rollover
     end,
     change = function(step)
       if step > 0 and not ActiveLaws.Policy_HeavyWorkload_Protection then
@@ -722,9 +709,9 @@ local function RangeSection(window, site, view, class, setting)
         local view = View(site)
         local range = view[setting.key]
 
-        return WithTags(game.RolloverText, {
+        -- A drone hub's GetSelectionRadiusScale reads work_radius, which the site does not store.
+        return WithTags(game.RolloverText, view, {
           SelectionRadiusScale = range,
-          ChargeTime = view.GetChargeTime and view:GetChargeTime(),
           constructions = IsKindOf(class, "DroneControl") and SitesInRange(site, range),
         })
       end)
@@ -770,18 +757,10 @@ end
 
 -- As the building's trait slots (sectionTraits).
 local function TraitRows(window, site, view)
-  local plural = BuildingTemplates[site.building_class].display_name_pl
-
   for n = 1, view.max_traits do
     AddPickerRow(window, site, n, {
-      hint = T {
-        988789013053, -- Trait hint: Change, Ctrl+click Select in all
-        display_name_pl = plural,
-      },
-      hint_gamepad = T {
-        958322390788, -- Trait hint, gamepad
-        display_name_pl = plural,
-      },
+      hint = WithTags(T(988789013053), view), -- Trait hint: Change, Ctrl+click Select in all
+      hint_gamepad = WithTags(T(958322390788), view), -- Trait hint, gamepad
       update = function(self, view)
         local trait_id = view["trait" .. n]
         local trait = TraitPresets[trait_id]
@@ -802,19 +781,12 @@ end
 local CROP_SLOTS = 3 -- sectionCrop's slot count.
 
 -- As the farm's crop slots (sectionCrop, UICropUpdate).
-local function CropRows(window, site)
-  local plural = BuildingTemplates[site.building_class].display_name_pl
-
+local function CropRows(window, site, view)
   for n = 1, CROP_SLOTS do
     AddPickerRow(window, site, n, {
-      hint = T {
-        369967558050, -- Crop hint: Select new crop, Ctrl+click Select in all
-        display_name_pl = plural,
-      },
-      hint_gamepad = T {
-        764818637741, -- Crop hint, gamepad
-        display_name_pl = plural,
-      },
+      -- Crop hint: Select new crop, Ctrl+click Select in all.
+      hint = WithTags(T(369967558050), view),
+      hint_gamepad = WithTags(T(764818637741), view), -- Crop hint, gamepad
       update = function(self, view)
         local crop = CropPresets[view.selected_crop[n]]
 
@@ -913,6 +885,7 @@ local function SpecializationRow(window, site)
 end
 
 M.CROP_SLOTS = CROP_SLOTS
+M.WithTags = WithTags
 M.NotifyRow = NotifyRow
 M.PriorityRow = PriorityRow
 M.ButtonRow = ButtonRow

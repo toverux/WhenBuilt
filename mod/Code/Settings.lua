@@ -40,33 +40,17 @@ local function Settings()
     return Dome.GetUIServiceInConnectedText()
   end
 
-  -- The rollovers of sectionDome's connected-Domes rows, worded for the DLC's trains.
+  -- The rollovers of sectionDome's connected-Domes rows, worded for the DLC's trains when it is on.
   local function WorkInConnectedRollover(view)
-    local status = view:GetUIWorkInConnected()
+    local trains = IsDlcAvailable("alan")
 
-    return IsDlcAvailable("alan")
-        and T {
-          138447928825, -- Work in connected Domes rollover, trains included, with its status
-          UIWorkInConnected = status,
-        }
-      or T {
-        8888, -- Work in connected Domes rollover, with its status
-        UIWorkInConnected = status,
-      }
+    return M.WithTags(trains and T(138447928825) or T(8888), view) -- Work in connected Domes
   end
 
   local function ServiceInConnectedRollover(view)
-    local status = view:GetUIServiceInConnected()
+    local trains = IsDlcAvailable("alan")
 
-    return IsDlcAvailable("alan")
-        and T {
-          163857473145, -- Services in connected Domes rollover, trains included, with its status
-          UIServiceInConnected = status,
-        }
-      or T {
-        8896, -- Services in connected Domes rollover, with its status
-        UIServiceInConnected = status,
-      }
+    return M.WithTags(trains and T(163857473145) or T(8896), view) -- Services in connected Domes
   end
 
   -- customMartianUniversity's Training Mode rollover.
@@ -104,6 +88,7 @@ local function Settings()
       class = "Building",
       apply = false,
       row = M.PriorityRow,
+      needs = { "GetUIPriority" },
       when = function(view)
         return view.prio_button
       end,
@@ -427,7 +412,7 @@ local function Settings()
         return view.max_workers > 0
       end,
       toggle = "ToggleOvertime",
-      needs = { "GetUIOvertimeForbiddenText" },
+      needs = { "GetUIOvertimeText", "GetUIOvertimeForbiddenText" },
     },
     {
       key = "closed_shifts",

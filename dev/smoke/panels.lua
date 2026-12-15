@@ -22,6 +22,34 @@ ClassDescendantsList("ConstructionSite", function(name, class)
   end
 end)
 
+-- Tags that format a translated text; any other bare <tag> left in it is one nothing filled.
+local FORMAT_TAGS = { newline = true, left = true, right = true, center = true, hide = true }
+
+-- The texts a window shows, as the game translates them, with the window's context.
+local TEXTS = {
+  "GetTitle",
+  "GetTitleRight",
+  "GetRolloverTitle",
+  "GetRolloverText",
+  "GetRolloverHint",
+  "GetRolloverHintGamepad",
+}
+
+local function UnfilledTags(id, win)
+  local found = {}
+  for _, getter in ipairs(TEXTS) do
+    local text = win[getter] and win[getter](win)
+    if text and text ~= "" then
+      for tag in TTranslate(text, win.context):gmatch("<([%a_][%w_]*)>") do
+        if not FORMAT_TAGS[tag] then
+          found[#found + 1] = id .. ": " .. getter .. " leaves <" .. tag .. "> unfilled"
+        end
+      end
+    end
+  end
+  return found
+end
+
 for id in sorted_pairs(BuildingTemplates) do
   local ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
   if ok and IsValid(site) then
@@ -31,10 +59,14 @@ for id in sorted_pairs(BuildingTemplates) do
     local window = XWindow:new({}, terminal.desktop)
     sectionConstructionSite.WhenBuiltAddSections(window, site)
 
-    -- A range slider sits where its title says (a range outside its bounds gets no slider).
+    -- A range slider sits where its title says (a range outside its bounds gets no slider), and
+    -- every text fills its tags.
     local function walk(win, section)
       if IsKindOf(win, "InfopanelSection") then
         section = win
+      end
+      if win.GetRolloverText then -- Sections, rows, slot icons.
+        table.iappend(failures, UnfilledTags(id, win))
       end
 
       if
@@ -65,18 +97,22 @@ for id in sorted_pairs(BuildingTemplates) do
 end
 
 -- The range slider: a controller's shoulder buttons step it (the game's own handler needs BindTo),
--- and the site's range preview follows it.
+-- the site's range preview follows it, and so does its rollover: the range the mod passes wins over
+-- the View's, which a drone hub reads from work_radius, a field the site does not store.
 for _, id in ipairs { "TriboelectricScrubber", "DroneHub" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
-  local window, slider = XWindow:new({}, terminal.desktop)
+  local window, slider, section = XWindow:new({}, terminal.desktop)
   sectionConstructionSite.WhenBuiltAddSections(window, site)
 
-  local function walk(win)
+  local function walk(win, parent)
+    if IsKindOf(win, "InfopanelSection") then
+      parent = win
+    end
     if IsKindOf(win, "InfopanelSlider") then
-      slider = win
+      slider, section = win, parent
     end
     for _, child in ipairs(win) do
-      walk(child)
+      walk(child, parent)
     end
   end
   walk(window)
@@ -94,6 +130,8 @@ for _, id in ipairs { "TriboelectricScrubber", "DroneHub" } do
     failures[#failures + 1] = id .. ": a shoulder button did not step the range"
   elseif not (discs and discs[1] and discs[1]:z() == scroll) then
     failures[#failures + 1] = id .. ": the range preview does not follow the range"
+  elseif not TTranslate(section:GetRolloverText(), site):find("%f[%d]" .. scroll .. "%f[%D]") then
+    failures[#failures + 1] = id .. ": the range rollover does not say " .. scroll
   end
 
   HideObjHexRanges(site)

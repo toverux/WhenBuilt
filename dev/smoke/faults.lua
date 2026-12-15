@@ -3,6 +3,8 @@
 --            rows build, one log line, no failure, and the section says features are off.
 --   failing  a setting raising an error is one failure and one log line, and the game's own result
 --            comes back whole (GetCopyParams).
+--   tag      a View getter raising an error in a text's tag leaves that tag empty, not the site's
+--            value, and the rest of the text whole, with one failure and one log line.
 --   ctrl     the game's Ctrl test failing: a row's click still sets the clicked site, with one
 --            failure and one log line.
 --   bad      a stored value the setting does not take reads as unset and is not applied.
@@ -106,6 +108,33 @@ Expect(
 Expect(M.failures[context] == 1, "failing: not recorded once")
 Expect(Logged(context .. " failed"), "failing: no log line")
 M.failures[context] = nil
+
+-- tag
+local factory = g_Classes.MachinePartsFactory
+local priority = rawget(factory, "GetUIPriority")
+
+factory.GetUIPriority = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+local view = M.View(site)
+local text = TTranslate(M.WithTags(T(370449987367), view), site) -- Priority rollover
+
+factory.GetUIPriority = priority
+config.DisableErrorReporting = reporting
+
+context = "tag UIPriority (MachinePartsFactory)"
+Expect(text:find("</color>", 1, true), "tag: the rollover was cut short")
+Expect(
+  not text:find(TTranslate(site:GetUIPriority(), site), 1, true),
+  "tag: the site's own value filled the tag"
+)
+Expect(M.failures[context] == 1, "tag: not recorded once")
+Expect(Logged(context .. " failed"), "tag: no log line")
+M.failures[context] = nil
+DoneObject(site)
 
 -- ctrl
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
