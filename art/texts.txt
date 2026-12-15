@@ -5,8 +5,8 @@
 title = When Built
 
 # Preview (16:9, the screenshots' size)
-tagline = Set up a building / while it is still / a construction site
-details = Priority, shifts, slots, / policies, crops... / applied when it is built.
+tagline = Set up a building while / it is still a construction site
+details = Priority, shifts, slots, policies, crops... / applied when it is built.
 
 # Screenshot 1: site and finished building side by side
 label_site = Construction site
@@ -30,4 +30,4 @@ todo_4 = resource_exporting | Trade pad orders
 todo_5 = grid | Cable and pipe switches
 todo_6 = shuttle_1 | Mechanized depot shuttle access
 todo_7 = drone | Robotics hub work radius
-todo_8 = advanced | Queued upgrades, Vehicle Bay build orders
+todo_8 = advanced | Vehicle Bay build orders

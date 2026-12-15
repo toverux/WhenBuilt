@@ -87,6 +87,10 @@ end
 -- few seconds of game time before Setup2 completes it.
 function A.Setup()
   local igi = GetInGameInterface()
+
+  -- A new game can open in overview mode, which hides the notifications' text.
+  igi:SetMode("selection")
+
   for _, w in ipairs(igi) do
     if w.class == "XVignetteOverlay" then
       A.vignette = w
@@ -161,9 +165,19 @@ function A.Factory()
   local site =
     PlaceConstructionSite(UICity, "MachinePartsFactory", A.factory_spot[1], A.factory_spot[2])
 
+  -- Its first three upgrades unlocked (more rows would overflow the panel), two of them queued, so
+  -- the site's rows show both states.
+  local upgrades = {}
+
+  for i = 1, 3 do
+    upgrades[i] = BuildingTemplates.MachinePartsFactory.upgrades[i].id
+    UIColony:UnlockUpgrade(upgrades[i])
+  end
+
   local params = WhenBuilt.Params(site)
   params.notify, params.priority = true, 3
   params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 3 }
+  params.queued_upgrades = { [upgrades[1]] = true, [upgrades[3]] = true }
   ObjModified(site)
   A.factory = site.handle
 

@@ -9,6 +9,8 @@
 -- - description: Paradox Mods answers 406, with no body, to a description holding the GitHub link
 --   (as a link or as text); its sidebar shows the ModDef's external_links instead. Links become
 --   their text for Paradox.
+-- - image: Steam fits the preview into a square tile, Paradox Mods crops it to fill a 16:9 frame:
+--   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg (art/store.py makes both).
 -- An upload that saves the ModDef (a first upload, a Paradox one) rewrites metadata.lua and
 -- items.lua from memory, in the game's own format.
 
@@ -23,11 +25,12 @@ local function Mod()
   end
 end
 
--- Opens the Mod Editor, which the upload ops need, and keeps the file's description.
+-- Opens the Mod Editor, which the upload ops need, and keeps the file's description and image.
 function R.open()
   local mod = Mod()
 
   R.description = R.description or mod.description
+  R.image = R.image or mod.image
 
   if type(next(mod.tags)) == "string" then
     local names = {}
@@ -55,8 +58,10 @@ function R.upload(store)
 
   if store == "paradox" then
     mod.description = R.description:gsub("<h OpenUrl [^>]*>(.-)</h>", "%1")
+    mod.image = R.image
   else
     mod.description = R.description
+    mod.image = R.image:gsub("preview%.jpg$", "preview-steam.jpg")
   end
 
   local op = store == "paradox" and GedOpUploadModToParadox or GedOpUploadModToSteam

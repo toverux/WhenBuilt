@@ -1,6 +1,7 @@
 """The store images. Usage: python3 art/store.py (after art/unpack.sh, art/icons.py and art/cut.py)
-Writes mod/Images/preview.jpg and mod/Images/screenshot-1..4.jpg, all 1920x1080, each
-under the 1 MB the Steam upload allows. Texts come from art/texts.txt."""
+Writes mod/Images/preview.jpg and mod/Images/screenshot-1..4.jpg, all 1920x1080, and the square
+mod/Images/preview-steam.jpg, each under the 1 MB the Steam upload allows.
+Texts come from art/texts.txt."""
 
 import os
 import numpy as np
@@ -136,10 +137,44 @@ def preview():
   title = fitted(TEXTS['title'], 236, max_w=1920 - p.width - 70 - 40 - (70 + 230 + 34))
   text(c, (70 + 230 + 34, 70 + 4 - title.size // 14), TEXTS['title'], title, TITLE_BLUE)
 
-  for i, l in enumerate(TEXTS['tagline'].split(' / ')):
-    text(c, (76, 410 + i * round(104 * 1.13)), l, font(104))
-  for i, l in enumerate(TEXTS['details'].split(' / ')):
-    text(c, (76, 820 + i * round(58 * 1.2)), l, font(58, bold=True), SOFT)
+  # Each text as large as its widest line fits left of the panel, at most at the size given.
+  room = 1920 - p.width - 70 - 40 - 76
+  y = 400
+  for key, size, bold, fill, gap in (('tagline', 120, False, TEXT, 1.1),
+                     ('details', 84, True, SOFT, 1.2)):
+    lines = TEXTS[key].split(' / ')
+    size = min(fitted(l, size, max_w=room).size for l in lines)
+    for l in lines:
+      text(c, (76, y), l, font(size, bold), fill)
+      y += round(size * gap)
+    y += 70
+
+  return c
+
+def steam_preview():
+  """Square, for Steam Workshop, which fits the preview into a square tile a few hundred pixels
+    wide: a large title and tagline, and the When Built section's first rows at over twice their
+    size in game. dev/release.lua uploads it to Steam in place of the 16:9 preview."""
+  c = background('dome-night-2', (1080, 1080), .3)
+  shade(c, (0, 0, 1080, 1080), 225, 60, horizontal=False)
+
+  badge = hexagon('on', cut('badge'))
+  c.alpha_composite(badge.resize((190, round(190 * badge.height / badge.width)), Image.LANCZOS),
+           (60, 56))
+  title = fitted(TEXTS['title'], 200, max_w=1080 - 60 - 190 - 30 - 50)
+  text(c, (60 + 190 + 30, 56 + 2 - title.size // 14), TEXTS['title'], title, TITLE_BLUE)
+
+  lines = TEXTS['tagline'].split(' / ')
+  size = min(fitted(l, 84, max_w=950).size for l in lines)
+  for i, l in enumerate(lines):
+    text(c, (66, 300 + i * round(size * 1.15)), l, font(size))
+
+  # The cut's rows from the When Built header to Turn On/Off, in its own pixels.
+  p = cut('panel-site')
+  p = p.crop((0, 455, p.width, 778))
+  p = p.crop(p.getbbox())
+  p = p.resize((960, round(p.height * 960 / p.width)), Image.LANCZOS)
+  place(c, p, (60, 1080 - 56 - p.height))
 
   return c
 
@@ -148,11 +183,14 @@ def site_and_building():
     and the panel on top, larger than in game."""
   c = Image.new('RGBA', (1920, 1080), (10, 16, 32, 255))
   hw, hh, k = 930, 878, .93
+  # Both panels at one size, as large as the taller one fits between y 80 and the scene's foot.
+  tallest = max(ui(cut('panel-' + name)).height for name in ('site', 'built'))
+  scale = min(1.3, (hh - 28) / tallest)
 
   for i, (name, label) in enumerate((('site', TEXTS['label_site']),
                     ('built', TEXTS['label_built']))):
     x = 20 + i * 950
-    p = ui(cut('panel-' + name), 1.3)
+    p = ui(cut('panel-' + name), scale)
     free = hw - p.width - 14
     x0, y0 = BUILDING[0] - (free / 2 + 6) / k, BUILDING[1] - hh / 2 / k
     c.alpha_composite(scene(name, (x0, y0, x0 + hw / k, y0 + hh / k), (hw, hh)), (x, 66))
@@ -227,7 +265,8 @@ def not_covered():
 
   return c
 
-images = {'preview': (preview(), 92), 'screenshot-1': (site_and_building(), 88),
+images = {'preview': (preview(), 92), 'preview-steam': (steam_preview(), 92),
+     'screenshot-1': (site_and_building(), 88),
      'screenshot-2': (dome_site(), 88),
      'screenshot-3': (four_panels(), 88), 'screenshot-4': (not_covered(), 88)}
 
