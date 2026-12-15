@@ -22,8 +22,8 @@ run = ["mise self-update", "mise up --interactive --bump"]
 # The in-game checks are `tools/game.sh smoke` and `tools/game.sh verify`, which runs these too.
 
 [tasks."check"]
-description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons, the game rules Ctrl+click mirrors."
-run = ["mise check:stylua", "mise check:strings", "mise check:buttons", "mise check:pins"]
+description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons, the game rules Ctrl+click mirrors, the store texts."
+run = ["mise check:stylua", "mise check:strings", "mise check:buttons", "mise check:pins", "mise check:description"]
 
 [tasks."check:stylua"]
 description = "Verifies the Lua formatting and syntax with StyLua (read-only, `mise fix` writes)."
@@ -41,12 +41,20 @@ run = "bun tools/buttons.ts"
 description = "Fails on a game rule the mod's Ctrl+click mirrors that the game's source no longer holds."
 run = "bun tools/pins.ts"
 
+[tasks."check:description"]
+description = "Fails on a store text (docs/store/) that mod/metadata.lua does not hold, or one too long to upload."
+run = "bun tools/description.ts --check"
+
 # FIX TASKS
 # =========
 
 [tasks."fix"]
-description = "Formats the Lua code in place with StyLua."
-run = "stylua ."
+description = "Formats the Lua code in place with StyLua, and copies the store texts into mod/metadata.lua."
+run = ["stylua .", "mise fix:description"]
+
+[tasks."fix:description"]
+description = "Copies the store texts (docs/store/) into mod/metadata.lua, where the game uploads them from."
+run = "bun tools/description.ts"
 
 # ASSETS
 # ======

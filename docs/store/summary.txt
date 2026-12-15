@@ -1,0 +1,1 @@
+Set a building’s priority, shifts, ranges, crops and more on its construction site. It starts with them the moment it’s built.
