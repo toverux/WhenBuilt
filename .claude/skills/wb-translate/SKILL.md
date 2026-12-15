@@ -34,15 +34,10 @@ One agent per language, default model, in parallel, the briefing in the prompt:
 - The table's voice and terms: the agent reads the whole table first.
 - The game's terms from step 2, and two sections of [`languages.md`](languages.md) pasted whole: Every language, and the language's own.
 - Idiomatic prose, never word-for-word English; the `humanizer` skill over the longer strings.
-- Edit the Translation column only, of the owed rows only.
+- Write the owed rows only, through `bun tools/strings.ts --set <Language> <json>` (`{"<id>": "<translation>"}`).
 - Report: the choices worth a second look.
 
-Done when `bun tools/strings.ts --check` passes and a script, not an eye, passes every new translation:
-
-- it holds the source's `<...>` tags byte for byte, as many of each, `<em>`/`</em>` pairs included;
-- no character a **Banned** line of [`languages.md`](languages.md) lists, under Every language or its own;
-- outside tags, no straight ' or ", no three dots, no em dash, en dash or spaced hyphen;
-- French: U+00A0 before : ; ? ! and inside « », never a plain space or none.
+Done when `bun tools/strings.ts --check` passes: it checks each translation's tags and typography too, and a **Banned** line added to [`languages.md`](languages.md) goes into its `typography` check.
 
 ## 4. Cross-review
 
@@ -55,6 +50,6 @@ Done when each moderator reports no open disagreement and step 3's checks still 
 
 ## 5. See it in the game
 
-The game reads a table only at startup, in the game's language.
-For a new language, and wherever a translation is longer than its English in a row name or a hint line: set the game to that language, restart, open a configured site's panel, and look at `bash tools/game.sh shot <name> panel`.
-Set the game back to English after.
+For a new language, and wherever a translation is longer than its English in a row name or a hint line: switch the game to that language, reopen a configured site's panel, and look at `bash tools/game.sh shot <name> panel`.
+Switch from the bridge with `ModItemLocTable:new({ language = L, filename = "Mod/WhenBuilt/Localization/L.csv", mod = <WhenBuilt in ModsLoaded> }):TestModItem()`: it saves the language and reloads the tables live, outlasting `sm.ts`'s reply, so poll `GetLanguage()`.
+Set the game back to English after: the same call with `English`, then `ApplyLanguageOption()`.

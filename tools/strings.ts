@@ -7,10 +7,13 @@
 //                                     new strings added untranslated, removed ones dropped, a
 //                                     translation whose English changed cleared. Then registers
 //                                     every language file in mod/metadata.lua and mod/items.lua.
+//   bun tools/strings.ts --set <Language> <json>
+//                                     sets Translation cells from a JSON object of id to text.
 //   bun tools/strings.ts --check      fails on a duplicate id, on a language file that is not
 //                                     current or has an untranslated string (tools/game.sh verify),
-//                                     and on a game string id (T(id), any other id) the game's Lua
-//                                     source (ModTools/Src) no longer has.
+//                                     on a translation breaking the typography rules below, and on
+//                                     a game string id (T(id), any other id) the game's Lua source
+//                                     (ModTools/Src) no longer has.
 //
 // Prints what it did or found; exit 1 on a failure.
 
@@ -295,6 +298,60 @@ function refresh(language: string): void {
   );
 }
 
+// The typography of .claude/skills/wb-translate/languages.md a script can check: the English's
+// tags kept, as many of each, and outside tags no banned character, straight quote, three dots or
+// dash; French puts U+00A0 before : ; ? ! and inside « ».
+function typography(language: string, rows: Row[]): string[] {
+  const tags = (text: string) => (text.match(/<[^<>]*>/g) ?? []).sort().join('');
+  const problems: string[] = [];
+
+  for (const row of rows.filter(row => row.translation !== '')) {
+    const prose = row.translation.replace(/<[^<>]*>/g, '\0');
+    const found: string[] = [];
+
+    if (tags(row.translation) !== tags(row.text)) {
+      found.push("tags differ from the English's");
+    }
+
+    if (/[\u202f\u2009]/.test(prose)) {
+      found.push('U+202F or U+2009, banned for U+00A0');
+    }
+
+    if (/['"\u2013\u2014]|\.\.\.| - /.test(prose)) {
+      found.push('a straight quote, three dots or a dash');
+    }
+
+    if (language === 'French' && /[^\u00a0][:;?!»]|«[^\u00a0]/.test(prose)) {
+      found.push('no U+00A0 before : ; ? ! » or after «');
+    }
+
+    if (found.length > 0) {
+      problems.push(`mod/Localization/${language}.csv ${row.id}: ${found.join(', ')}`);
+    }
+  }
+
+  return problems;
+}
+
+function set(language: string, file: string): void {
+  const rows = readLanguage(language);
+  const translations = JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
+  const unknown = Object.keys(translations).filter(id => !rows.some(row => row.id === id));
+
+  if (rows.length === 0 || unknown.length > 0) {
+    console.log(`no such row in mod/Localization/${language}.csv: ${unknown.join(' ') || 'any'}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  for (const row of rows) {
+    row.translation = translations[row.id] ?? row.translation;
+  }
+
+  writeLanguage(language, rows);
+  console.log(`mod/Localization/${language}.csv: ${Object.keys(translations).length} set`);
+}
+
 function check(): void {
   const { strings, errors } = codeStrings();
   const problems = [...errors];
@@ -312,13 +369,16 @@ function check(): void {
       problems.push(`mod/Localization/${language}.csv: not a language the game ships`);
     }
 
-    const stale = staleness(strings, readLanguage(language));
+    const rows = readLanguage(language);
+    const stale = staleness(strings, rows);
 
     if (stale.length > 0) {
       problems.push(
         `mod/Localization/${language}.csv (run: bun tools/strings.ts ${language}): ${stale.join(', ')}`,
       );
     }
+
+    problems.push(...typography(language, rows));
   }
 
   if (problems.length > 0) {
@@ -336,9 +396,11 @@ const arg = process.argv[2];
 
 if (arg === '--check') {
   check();
-} else if (arg) {
+} else if (arg === '--set' && process.argv[3] && process.argv[4]) {
+  set(process.argv[3], process.argv[4]);
+} else if (arg && !arg.startsWith('--')) {
   refresh(arg);
 } else {
-  console.log('usage: bun tools/strings.ts <Language> | --check');
+  console.log('usage: bun tools/strings.ts <Language> | --set <Language> <json> | --check');
   process.exitCode = 2;
 }
