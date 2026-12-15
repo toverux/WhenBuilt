@@ -1,19 +1,186 @@
--- Builds the When Built rows for a site of every building template, off screen, and lists
--- the templates whose rows recorded a failure (tools/game.sh smoke runs it after check.lua).
+-- Builds the When Built rows for a site of every building template, off screen, and lists the
+-- templates whose rows recorded a failure (tools/game.sh smoke runs it after check.lua). It also
+-- fails on a construction site class with a Complete of its own that is not classified: in
+-- CALLS_THROUGH below if it runs ConstructionSite.Complete, else in WhenBuilt.OWN_COMPLETE, whose
+-- sites get no When Built section. Group leaders complete their member sites.
+
+local CALLS_THROUGH = {
+  TunnelConstructionSite = true,
+  ConstructionGroupLeader = true,
+  FreightStationConstructionGroup = true,
+  TrainTrackConstructionGroupLeader = true,
+}
+
 local failures, count = {}, 0
+ClassDescendantsList("ConstructionSite", function(name, class)
+  if
+    class.Complete ~= ConstructionSite.Complete
+    and not CALLS_THROUGH[name]
+    and not IsKindOfClasses(class, WhenBuilt.OWN_COMPLETE)
+  then
+    failures[#failures + 1] = name .. ": a Complete of its own, not classified"
+  end
+end)
+
 for id in sorted_pairs(BuildingTemplates) do
-	local ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
-	if ok and IsValid(site) then
-		count = count + 1
-		local before = table.copy(WhenBuilt.failures)
-		local window = XWindow:new({}, terminal.desktop)
-		sectionConstructionSite.WhenBuiltAddSections(window, site)
-		window:delete()
-		DoneObject(site)
-		for context, n in pairs(WhenBuilt.failures) do
-			if n ~= before[context] then failures[#failures + 1] = id .. ": " .. context end
-		end
-	end
+  local ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
+  if ok and IsValid(site) then
+    count = count + 1
+
+    local before = table.copy(WhenBuilt.failures)
+    local window = XWindow:new({}, terminal.desktop)
+    sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+    -- A range slider sits where its title says (a range outside its bounds gets no slider).
+    local function walk(win, section)
+      if IsKindOf(win, "InfopanelSection") then
+        section = win
+      end
+
+      if
+        IsKindOf(win, "InfopanelSlider")
+        and section
+        and tostring(win.Scroll) ~= TTranslate(section:GetTitleRight())
+      then
+        failures[#failures + 1] = id
+          .. ": a range slider at "
+          .. win.Scroll
+          .. ", titled "
+          .. TTranslate(section:GetTitleRight())
+      end
+      for _, child in ipairs(win) do
+        walk(child, section)
+      end
+    end
+    walk(window)
+    window:delete()
+    DoneObject(site)
+
+    for context, n in pairs(WhenBuilt.failures) do
+      if n ~= before[context] then
+        failures[#failures + 1] = id .. ": " .. context
+      end
+    end
+  end
 end
-return (#failures == 0 and "PASS" or "FAIL") .. " panels of " .. count .. " sites"
-	.. (#failures > 0 and "\n" .. table.concat(failures, "\n") or "")
+
+-- The range slider: a controller's shoulder buttons step it (the game's own handler needs BindTo),
+-- and the site's range preview follows it.
+for _, id in ipairs { "TriboelectricScrubber", "DroneHub" } do
+  local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
+  local window, slider = XWindow:new({}, terminal.desktop)
+  sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+  local function walk(win)
+    if IsKindOf(win, "InfopanelSlider") then
+      slider = win
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+  ShowObjHexRange(site)
+
+  local before = slider and slider.Scroll
+  if slider then
+    slider:OnShortcut(before < slider.Max and "RightShoulder" or "LeftShoulder", "gamepad")
+  end
+
+  local scroll = slider and slider.Scroll
+  local range = GetHexRange(site, "GetSelectionRadiusScale")
+  local discs = range and range:CalcDiscs()
+  if not slider or scroll == before then
+    failures[#failures + 1] = id .. ": a shoulder button did not step the range"
+  elseif not (discs and discs[1] and discs[1]:z() == scroll) then
+    failures[#failures + 1] = id .. ": the range preview does not follow the range"
+  end
+
+  HideObjHexRanges(site)
+  window:delete()
+  DoneObject(site)
+end
+
+-- A site stands in for its building: the recipe picker's rollover reads its output and stock, and
+-- the Copy button copies the settings set on it.
+local bakery = PlaceConstructionSite(UICity, "Bakery", point(150000, 470000), 0)
+local ok, amount, stored = pcall(function()
+  return bakery:GetRecipeOutputAmount(1000), bakery:GetStoredResourceAmount("Food")
+end)
+
+if not ok or type(amount) ~= "number" or stored ~= 0 then
+  failures[#failures + 1] = "Bakery: the recipe rollover's calls on a site give "
+    .. tostring(amount)
+    .. ", "
+    .. tostring(stored)
+end
+
+bakery:SetPriority(3) -- Construction priority: not the building's.
+if bakery:GetCopyParams().priority ~= nil then
+  failures[#failures + 1] = "Bakery: a copied site carries its construction priority"
+end
+
+WhenBuilt.Params(bakery).priority = 1
+if bakery:GetCopyParams().priority ~= 1 then
+  failures[#failures + 1] = "Bakery: a copied site drops its settings"
+end
+DoneObject(bakery)
+
+-- The On/Off rollover reports the value set, not the site's own status (a dome's updater replaces
+-- the text).
+for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
+  local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
+  WhenBuilt.Params(site).ui_working = false
+
+  local window, text = XWindow:new({}, terminal.desktop)
+  sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+  local function walk(win)
+    if
+      IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle()) == 627191661712
+    then
+      text = TTranslate(win:GetRolloverText(), site)
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+
+  local status = TTranslate(WhenBuilt.View(site):GetUIWorkingStatus(), site)
+  if not (text and text:find(status, 1, true)) then
+    failures[#failures + 1] = id .. ": the On/Off rollover does not say " .. status
+  end
+
+  window:delete()
+  DoneObject(site)
+end
+
+-- A copy carries the copied building's range: the construction cursor previews it, and the
+-- template's range without one.
+local controller = GetConstructionController("construction")
+local RADIUS_CASES = { { { UIWorkRadius = 12 }, 12 }, { nil, DroneHub:GetSelectionRadiusScale() } }
+for _, case in ipairs(RADIUS_CASES) do
+  controller:Activate("DroneHub", { copy_params = case[1] })
+
+  local activated = controller.cursor_obj.GetSelectionRadiusScale
+  controller:RecreateCursorObj(controller.cursor_obj:GetEntity())
+
+  local recreated = controller.cursor_obj.GetSelectionRadiusScale
+  controller:Deactivate()
+
+  if activated ~= case[2] or recreated ~= case[2] then
+    failures[#failures + 1] = "DroneHub: the copy cursor previews "
+      .. tostring(activated)
+      .. " then "
+      .. tostring(recreated)
+      .. ", not "
+      .. case[2]
+  end
+end
+
+return (#failures == 0 and "PASS" or "FAIL")
+  .. " panels of "
+  .. count
+  .. " sites"
+  .. (#failures > 0 and "\n" .. table.concat(failures, "\n") or "")

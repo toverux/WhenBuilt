@@ -1,65 +1,174 @@
--- Smoke test, step 1 (tools/game.sh smoke): quick-builds one site per setting family
--- with copy_params as the panel writes them. check.lua then compares the buildings.
--- A case with lines = n places n adjacent freight station lines, which merge into one
--- station; the settings go on the last line and are expected on the station. A case with
--- dlc runs only with that DLC.
+-- Smoke test, step 1 (tools/game.sh smoke): quick-builds one site per setting family with
+-- copy_params as the panel writes them. check.lua then compares the buildings.
+-- A case with lines = n places n adjacent freight station lines, which merge into one station; the
+-- settings go on the last line and are expected on the station. A case with dlc runs only with that
+-- DLC.
+
 local cases = {
-	{ "MachinePartsFactory", { priority = 3, ui_working = false, overtime = true, notify = true, specialist_enforce_mode = true,
-		closed_shifts = { false, true, false }, closed_workplaces = { 2 } },
-		{ priority = 3, ui_working = false, overtime = true, specialist_enforce_mode = true, ["closed_shifts.2"] = true, ["closed_workplaces.1"] = 2 } },
-	{ "MetalsExtractor", { robot_shifts = { false, true, false }, closed_robot_slots = { [2] = 1 }, closed_workplaces = { [2] = 4 },
-		closed_shifts = { false, false, true } },
-		{ ["robot_shifts.2"] = true, ["closed_robot_slots.2"] = 1, ["closed_workplaces.2"] = 4, ["closed_shifts.2"] = false,
-			["closed_shifts.3"] = true }, dlc = "alan" },
-	{ "StirlingGenerator", { opened = true }, { opened = true } },
-	{ "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
-	{ "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
-	{ "Elevator", { user_include_in_lrt = false }, { user_include_in_lrt = false } },
-	{ "FreightStation", { ui_working = false, notify = true }, { ui_working = false }, lines = 3 },
-	{ "MechanizedDepotConcrete", { storage_mode = "stockpile" }, { stockpiling = true, is_unloading = false } },
-	{ "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
-	{ "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
-	{ "DomeBasic", { birth_policy = 0, accept_colonists = false, allow_work_in_connected = false, allow_service_in_connected = false },
-		{ birth_policy = 0, accept_colonists = false, allow_work_in_connected = false, allow_service_in_connected = false } },
-	{ "School", { trait1 = "Enthusiast" }, { trait1 = "Enthusiast" } },
-	{ "MartianUniversity", { specialization = "geologist", training_policy = "train as needed", closed_visitor_slots = { [2] = 2 } },
-		{ specialization = "geologist", training_policy = "train as needed", ["closed_visitor_slots.2"] = 2 } },
-	{ "FoodProcessingPlant", { selected_recipes = { "Processor_Cheese" } }, { ["selected_recipes.1"] = "Processor_Cheese" } },
-	{ "MinistryEconomy", { active_shift = 2, closed_shifts = { true, false, true }, closed_workplaces = { [2] = 2 } },
-		{ active_shift = 2, ["closed_shifts.1"] = true, ["closed_shifts.2"] = false, ["closed_workplaces.2"] = 2 } },
-	{ "Apartments", { closed_residence_slots = 14 }, { closed = 14 } },
-	{ "FarmSmall", { selected_crop = { "WheatSmall", "CornSmall", false }, active_shift = 3, closed_shifts = { true, true, false } },
-		{ ["selected_crop.1"] = "WheatSmall", ["selected_crop.2"] = "CornSmall", ["selected_crop.3"] = false,
-			active_shift = 3, ["closed_shifts.1"] = true, ["closed_shifts.3"] = false } },
+  {
+    "MachinePartsFactory",
+    {
+      priority = 3,
+      ui_working = false,
+      overtime = true,
+      notify = true,
+      specialist_enforce_mode = true,
+      closed_shifts = { false, true, false },
+      closed_workplaces = { 2 },
+    },
+    {
+      priority = 3,
+      ui_working = false,
+      overtime = true,
+      specialist_enforce_mode = true,
+      ["closed_shifts.2"] = true,
+      ["closed_workplaces.1"] = 2,
+    },
+  },
+  {
+    "MetalsExtractor",
+    {
+      robot_shifts = { false, true, false },
+      closed_robot_slots = { [2] = 1 },
+      closed_workplaces = { [2] = 4 },
+      closed_shifts = { false, false, true },
+    },
+    {
+      ["robot_shifts.2"] = true,
+      ["closed_robot_slots.2"] = 1,
+      ["closed_workplaces.2"] = 4,
+      ["closed_shifts.2"] = false,
+      ["closed_shifts.3"] = true,
+    },
+    dlc = "alan",
+  },
+  { "StirlingGenerator", { opened = true }, { opened = true } },
+  { "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
+  { "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
+  { "Elevator", { user_include_in_lrt = false }, { user_include_in_lrt = false } },
+  { "FreightStation", { ui_working = false, notify = true }, { ui_working = false }, lines = 3 },
+  {
+    "MechanizedDepotConcrete",
+    { storage_mode = "stockpile" },
+    { stockpiling = true, is_unloading = false },
+  },
+  { "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
+  { "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
+  {
+    "DomeBasic",
+    {
+      birth_policy = 0,
+      accept_colonists = false,
+      allow_work_in_connected = false,
+      allow_service_in_connected = false,
+    },
+    {
+      birth_policy = 0,
+      accept_colonists = false,
+      allow_work_in_connected = false,
+      allow_service_in_connected = false,
+    },
+  },
+  { "School", { trait1 = "Enthusiast" }, { trait1 = "Enthusiast" } },
+  {
+    "MartianUniversity",
+    {
+      specialization = "geologist",
+      training_policy = "train as needed",
+      closed_visitor_slots = { [2] = 2 },
+    },
+    {
+      specialization = "geologist",
+      training_policy = "train as needed",
+      ["closed_visitor_slots.2"] = 2,
+    },
+  },
+  {
+    "FoodProcessingPlant",
+    { selected_recipes = { "Processor_Cheese" } },
+    { ["selected_recipes.1"] = "Processor_Cheese" },
+  },
+  {
+    "MinistryEconomy",
+    {
+      active_shift = 2,
+      closed_shifts = { true, false, true },
+      closed_workplaces = { [2] = 2 },
+    },
+    {
+      active_shift = 2,
+      ["closed_shifts.1"] = true,
+      ["closed_shifts.2"] = false,
+      ["closed_workplaces.2"] = 2,
+    },
+  },
+  { "Apartments", { closed_residence_slots = 14 }, { closed = 14 } },
+  {
+    "FarmSmall",
+    {
+      selected_crop = { "WheatSmall", "CornSmall", false },
+      active_shift = 3,
+      closed_shifts = { true, true, false },
+    },
+    {
+      ["selected_crop.1"] = "WheatSmall",
+      ["selected_crop.2"] = "CornSmall",
+      ["selected_crop.3"] = false,
+      active_shift = 3,
+      ["closed_shifts.1"] = true,
+      ["closed_shifts.3"] = false,
+    },
+  },
 }
+
 local pending = {}
+
 local function PlaceLines(i, case)
-	local q, r = WorldToHex(point(100000 + i * 45000, 420000))
-	local site
-	for line = 1, case.lines do
-		site = g_Classes[case[1]]:PlaceConstructionSite(UICity, case[1], point(HexToWorld(q, r + 2 * (line - 1))), 0, {})
-	end
-	local params = ConstructionSite.WhenBuiltParams(site)
-	for key, value in pairs(case[2]) do params[key] = value end
-	local leader = site.merge_leader
-	leader:Complete(true)
-	return leader.merge_parent
+  local q, r = WorldToHex(point(100000 + i * 45000, 420000))
+
+  local site
+  for line = 1, case.lines do
+    site = g_Classes[case[1]]:PlaceConstructionSite(
+      UICity,
+      case[1],
+      point(HexToWorld(q, r + 2 * (line - 1))),
+      0,
+      {}
+    )
+  end
+
+  local params = WhenBuilt.Params(site)
+  for key, value in pairs(case[2]) do
+    params[key] = value
+  end
+
+  local leader = site.merge_leader
+  leader:Complete(true)
+
+  return leader.merge_parent
 end
 
 for i, case in ipairs(cases) do
-	if case.dlc and not IsDlcAvailable(case.dlc) then goto next end
-	local bld
-	if case.lines then
-		bld = PlaceLines(i, case)
-	else
-		local site = PlaceConstructionSite(UICity, case[1], point(100000 + i * 45000, 420000), 0)
-		site.copy_params = case[2]
-		case[2].closed_workplaces = case[2].closed_workplaces or {}
-		case[2].forbidden_resources = {}
-		bld = site:Complete(true)
-	end
-	pending[#pending + 1] = { class = case[1], handle = bld.handle, expect = case[3], notify = case[2].notify }
-	::next::
+  if case.dlc and not IsDlcAvailable(case.dlc) then
+    goto next
+  end
+
+  local bld
+  if case.lines then
+    bld = PlaceLines(i, case)
+  else
+    local site = PlaceConstructionSite(UICity, case[1], point(100000 + i * 45000, 420000), 0)
+
+    site.copy_params = case[2]
+    case[2].closed_workplaces = case[2].closed_workplaces or {}
+    case[2].forbidden_resources = {}
+    bld = site:Complete(true)
+  end
+
+  pending[#pending + 1] =
+    { class = case[1], handle = bld.handle, expect = case[3], notify = case[2].notify }
+  ::next::
 end
+
 rawset(_G, "WhenBuiltSmoke", pending)
 return #pending .. " buildings placed"

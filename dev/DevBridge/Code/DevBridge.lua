@@ -1,97 +1,139 @@
 -- Dev-only Lua eval bridge for tools/sm.ts. Never publish.
--- The release build has no debug server and no usable sockets, and the mod sandbox hides load/dofile/io.
--- So: tools/sm.ts writes Inbox/request.lua into this mod's folder (mounted live from disk); a thread runs it
--- every POLL_MS through ModDef.LoadCode (outside the sandbox), and the reply goes to the game log between
--- "[DevBridge#<id>]" markers, flushed at once.
+-- The release build has no debug server and no usable sockets, and the mod sandbox hides
+-- load/dofile/io. So: tools/sm.ts writes Inbox/request.lua into this mod's folder (mounted live
+-- from disk); a thread runs it every POLL_MS through ModDef.LoadCode (outside the sandbox), and the
+-- reply goes to the game log between "[DevBridge#<id>]" markers, flushed at once.
 local INBOX = "Inbox/request.lua"
 local POLL_MS = 250
 local MAX_RESULT = 200000
 
 local function Format(value)
-	local kind = type(value)
-	if kind == "string" then return string.format("%q", value) end
-	if kind ~= "table" then return tostring(value) end
-	if value.class then
-		return string.format("<%s %s>", value.class, tostring(rawget(value, "handle") or ""))
-	end
-	local ok, code = pcall(ValueToLuaCode, value)
-	return ok and code or tostring(value)
+  local kind = type(value)
+  if kind == "string" then
+    return string.format("%q", value)
+  end
+  if kind ~= "table" then
+    return tostring(value)
+  end
+
+  -- Objects (their class is their metatable) and class tables; a plain table holding a class key (a
+  -- When Built setting) is dumped like any other.
+  if value.class and (getmetatable(value) or g_Classes[value.class] == value) then
+    return string.format("<%s %s>", value.class, tostring(rawget(value, "handle") or ""))
+  end
+
+  local ok, code = pcall(ValueToLuaCode, value)
+  return ok and code or tostring(value)
 end
 
 local function Run(code)
-	return table.pack(LuaCodeToTuple(code))
+  return table.pack(LuaCodeToTuple(code))
 end
 
--- A Lua syntax error names the offending token ("near ..."); a runtime error does not.
-local function IsSyntaxError(err)
-	return type(err) == "string" and err:find(" near ", 1, true) ~= nil
-end
+-- Called first by the expression form: a syntax error is raised before anything runs, so a failure
+-- before this call means the code is not an expression.
+local started = false
+rawset(_G, "DevBridgeStarted", function()
+  started = true
+end)
 
 -- Runs code as an expression, else as statements; returns ok, text.
 local function Eval(code)
-	local out = Run("(function() return " .. code .. "\nend)()")
-	if out[1] and IsSyntaxError(out[1]) then
-		out = Run("(function() " .. code .. "\nend)()")
-	end
-	if out[1] then return false, tostring(out[1]) end
-	local parts = {}
-	for i = 2, out.n do
-		parts[#parts + 1] = Format(out[i])
-	end
-	local text = table.concat(parts, ", ")
-	if #text > MAX_RESULT then
-		text = text:sub(1, MAX_RESULT) .. "\n...truncated"
-	end
-	return true, text
+  started = false
+  local out = Run("(function() DevBridgeStarted() return " .. code .. "\nend)()")
+  if out[1] and not started then
+    out = Run("(function() " .. code .. "\nend)()")
+  end
+
+  if out[1] then
+    return false, tostring(out[1])
+  end
+
+  local parts = {}
+  for i = 2, out.n do
+    parts[#parts + 1] = Format(out[i])
+  end
+
+  local text = table.concat(parts, ", ")
+  if #text > MAX_RESULT then
+    text = text:sub(1, MAX_RESULT) .. "\n...truncated"
+  end
+
+  return true, text
 end
 
 local last_id = false
 
 -- Called by Inbox/request.lua, which runs again on every poll until the client deletes it.
 local function Handle(id, code)
-	if id == last_id then return end
-	last_id = id
-	local ok, text = Eval(code)
-	print(string.format("\n[DevBridge#%s] %s\n%s\n[/DevBridge#%s]", id, ok and "ok" or "error", text, id))
-	FlushLogFile()
+  if id == last_id then
+    return
+  end
+  last_id = id
+
+  local ok, text = Eval(code)
+  print(
+    string.format("\n[DevBridge#%s] %s\n%s\n[/DevBridge#%s]", id, ok and "ok" or "error", text, id)
+  )
+  FlushLogFile()
 end
-rawset(_G, "DevBridgeHandle", Handle) -- _G is this mod's env, where the inbox file runs
+
+rawset(_G, "DevBridgeHandle", Handle) -- _G is this mod's env, where the inbox file runs.
 
 local def = table.find_value(ModsLoaded, "id", CurrentModId)
 local inbox_def = setmetatable({ code = { INBOX } }, { __index = def })
 
-if def.devbridge_thread then DeleteThread(def.devbridge_thread) end
+if def.devbridge_thread then
+  DeleteThread(def.devbridge_thread)
+end
 def.devbridge_thread = CreateRealTimeThread(function()
-	while true do
-		Sleep(POLL_MS)
-		def.LoadCode(inbox_def) -- a missing inbox only returns an error
-	end
+  while true do
+    Sleep(POLL_MS)
+    def.LoadCode(inbox_def) -- A missing inbox only returns an error.
+  end
 end)
 
 -- Developer mode: the release build leaves Platform.cheats unset, and mods see Platform read-only.
 -- GedRpcBindToGlobal rawsets any global, so Platform becomes a copy with cheats on. The dev menu
 -- (Cheats, Editors, Map) is built once by the hidden shortcuts host, so it is built here.
 local function SetGlobal(name, value)
-	GedRpcBindToGlobal({ ResolveObj = function() return value end }, nil, name)
+  GedRpcBindToGlobal({
+    ResolveObj = function()
+      return value
+    end,
+  }, nil, name)
 end
 
 local function EnableDeveloperMode()
-	if not Platform.cheats then
-		local platform = {}
-		for key, value in pairs(Platform) do platform[key] = value end
-		platform.cheats = true
-		SetGlobal("Platform", platform)
-	end
-	SetGlobal("ConsoleEnabled", true)
-	CreateRealTimeThread(function()
-		while not XShortcutsTarget do Sleep(100) end
-		local dev = XShortcutsTarget
-		if not dev.idMenubar then dev:CreateDevMenu() end
-		ReloadShortcuts()
-		while IsValidThread(XShortcutsThread) do Sleep(100) end
-		dev.idMenubar:RebuildActions(dev)
-		dev:SetUIVisible(true)
-	end)
+  if not Platform.cheats then
+    local platform = {}
+    for key, value in pairs(Platform) do
+      platform[key] = value
+    end
+    platform.cheats = true
+    SetGlobal("Platform", platform)
+  end
+
+  SetGlobal("ConsoleEnabled", true)
+
+  CreateRealTimeThread(function()
+    while not XShortcutsTarget do
+      Sleep(100)
+    end
+
+    local dev = XShortcutsTarget
+    if not dev.idMenubar then
+      dev:CreateDevMenu()
+    end
+
+    ReloadShortcuts()
+    while IsValidThread(XShortcutsThread) do
+      Sleep(100)
+    end
+
+    dev.idMenubar:RebuildActions(dev)
+    dev:SetUIVisible(true)
+  end)
 end
 
 EnableDeveloperMode()

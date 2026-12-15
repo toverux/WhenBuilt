@@ -36,7 +36,7 @@ Outside the repo:
 
 ## Commands
 
-- `mise check`: read-only, no game: Lua format and syntax, the language tables, and `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`). `mise fix` formats the Lua.
+- `mise check`: read-only, no game: Lua format and syntax, the language tables, `tools/buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `dev/smoke/buttons.txt`), and `tools/pins.ts` (fails on a game rule Ctrl+click mirrors that the game's source no longer holds). `mise fix` formats the Lua.
 - `bun tools/sm.ts '<lua>'` (or `-f file.lua`, `-` for stdin): evaluates Lua in the running game; statements need `return`. Exit 1 on a Lua error or no reply.
 - `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload` (re-runs `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke`, `verify` (cold restart, fixture, smoke, `mise check`, a log free of mod errors), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
 - `mise images:optimize`: after an `art/` script rewrites an image.
@@ -57,6 +57,7 @@ After a game update: `game.sh verify`, then the game's revision into `lua_revisi
 The dev loop:
 
 - Drive the game through `game.sh` and `sm.ts`. Computer use is for input the bridge cannot produce (UI clicks, keys): stop and ask for it.
+- `XCreateRolloverWindow(row, gamepad, true)` then `game.sh shot` shows a row's hint for mouse or gamepad, with no real input.
 - `stop` loses unsaved state: use it at the main menu or on a throwaway save.
 - A new local mod is discovered only at startup. From the bridge, with `d = g_ModManager:GetAllModData(id)[1]`: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread, which loads it live.
 - Test saves are throwaway; use cheats (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, a deleted hub's drones too (`OrphanDrone` label): hundreds of them stall the game for minutes whenever buildings complete.

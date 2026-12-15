@@ -6,6 +6,8 @@ A Surviving Mars: Relaunched mod. Select a construction site and set what the bu
 
 Select a construction site. Its panel gets a When Built section with the same rows the finished building's panel has. Change them like you would on the building. Rows you leave alone keep the game's defaults.
 
+Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, and a dome's policies on every dome site.
+
 Turn on Notify When Built to get a notification when the site completes. Click it to jump to the building.
 
 A site placed with the game's Copy button starts with the copied building's settings, and its rows show them.
@@ -41,7 +43,7 @@ Built for game revision 411514. A game update can rename something a setting rel
 
 ## Removing the mod
 
-A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, shuttle access and shuttle hub transport mode. The others, such as ranges, crops and dome policies, need the mod and are dropped.
+A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access and shuttle hub transport mode. The others, such as ranges, crops, dome policies and an elevator's shuttle access, need the mod and are dropped.
 
 ## Reporting a problem
 

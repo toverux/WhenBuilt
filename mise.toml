@@ -22,8 +22,8 @@ run = ["mise self-update", "mise up --interactive --bump"]
 # The in-game checks are `tools/game.sh smoke` and `tools/game.sh verify`, which runs these too.
 
 [tasks."check"]
-description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons."
-run = ["mise check:stylua", "mise check:strings", "mise check:buttons"]
+description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons, the game rules Ctrl+click mirrors."
+run = ["mise check:stylua", "mise check:strings", "mise check:buttons", "mise check:pins"]
 
 [tasks."check:stylua"]
 description = "Verifies the Lua formatting and syntax with StyLua (read-only, `mise fix` writes)."
@@ -36,6 +36,10 @@ run = "bun tools/strings.ts --check"
 [tasks."check:buttons"]
 description = "Fails on a game infopanel button action neither a SETTINGS toggle nor listed in dev/smoke/buttons.txt."
 run = "bun tools/buttons.ts"
+
+[tasks."check:pins"]
+description = "Fails on a game rule the mod's Ctrl+click mirrors that the game's source no longer holds."
+run = "bun tools/pins.ts"
 
 # FIX TASKS
 # =========
