@@ -34,6 +34,7 @@ The conventions a translator or a reviewer needs and would not guess from the En
 
 - « » quotes; no dashes even where Russian would put one: "это", a colon or a comma carries the clause.
 - ё in the table's own prose (счётчик, её); a game term keeps the game's spelling.
+- The game log is «лог-файл игры»: the game's «Журнал событий» is the History of Events panel.
 
 ## Schinese
 
