@@ -43,6 +43,7 @@ Outside the repo:
 - `mise images:optimize`: after an `art/` script rewrites an image.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
+A commit message is a Conventional Commit, scoped by what it touches, scopeless when it spans several: `core` (View, hooks, guards, logging), `rows`, `settings`, `broadcast`, `notify`, `i18n`, `art`, `store`, `smoke`, `bridge`, `tools`, `agents` (agent files, skills, loop config). A README, ADR or solution change is a scopeless `docs:`.
 After a game update: `game.sh verify`, then the game's revision into `lua_revision` and `saved_with_revision` (`mod/metadata.lua`).
 
 ## Glossary
