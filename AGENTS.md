@@ -42,7 +42,7 @@ Outside the repo:
 - `mise images:optimize`: after an `art/` script rewrites an image.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
-After a game update: `game.sh verify`, then the game's revision into `lua_revision` and `saved_with_revision` (`mod/metadata.lua`) and the README's Compatibility section.
+After a game update: `game.sh verify`, then the game's revision into `lua_revision` and `saved_with_revision` (`mod/metadata.lua`).
 
 ## Glossary
 

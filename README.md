@@ -2,6 +2,27 @@
 
 A Surviving Mars: Relaunched mod. Select a construction site and set what the building will be like: priority, work shifts, ranges, crops, dome policies, and more. The building starts with those settings the moment it's built. You can also ask for a notification when it completes.
 
+![When Built: set up a building while it is still a construction site](mod/Images/preview.jpg)
+
+<table>
+<tr>
+  <td>
+    <img src="mod/Images/screenshot-1.jpg" alt="A construction site's When Built section next to the finished building's panel">
+  </td>
+  <td>
+    <img src="mod/Images/screenshot-2.jpg" alt="Dome policies set on a dome construction site">
+  </td>
+</tr>
+<tr>
+  <td>
+    <img src="mod/Images/screenshot-3.jpg" alt="When Built sections on a university, a farm, a dome and an apartment building">
+  </td>
+  <td>
+    <img src="mod/Images/screenshot-4.jpg" alt="The settings When Built does not cover yet">
+  </td>
+</tr>
+</table>
+
 ## How to use it
 
 Select a construction site. Its panel gets a When Built section with the same rows the finished building's panel has. Change them like you would on the building. Rows you leave alone keep the game's defaults.
@@ -39,7 +60,7 @@ A site placed with the game's Copy button starts with the copied building's sett
 
 ## Compatibility
 
-Built for game revision 411514. A game update can rename something a setting relies on. When that happens, the mod turns that one setting off, says so in the When Built section, and keeps the rest working.
+A game update can rename something a setting relies on. When that happens, the mod turns that one setting off, says so in the When Built section, and keeps the rest working.
 
 ## Removing the mod
 
