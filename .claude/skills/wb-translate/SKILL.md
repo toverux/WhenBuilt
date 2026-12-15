@@ -35,7 +35,7 @@ One agent per language, default model, in parallel, the briefing in the prompt:
 - The table's voice and terms: the agent reads the whole table first.
 - The game's terms from step 2, and two sections of [`languages.md`](languages.md) pasted whole: Every language, and the language's own.
 - Idiomatic prose, never word-for-word English; the `humanizer` skill over the longer strings.
-- Write the owed rows only, through `bun tools/strings.ts --set <Language> <json>` (`{"<id>": "<translation>"}`).
+- Write the owed rows only, through `bun tools/strings.ts --set <Language> <file.json>`, the file holding `{"<id>": "<translation>"}`.
 - Report: the choices worth a second look.
 
 Done when `bun tools/strings.ts --check` passes: it checks each translation's tags and typography too, and a **Banned** line added to [`languages.md`](languages.md) goes into its `typography` check.

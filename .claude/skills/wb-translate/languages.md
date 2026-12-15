@@ -10,6 +10,7 @@ The conventions a translator or a reviewer needs and would not guess from the En
 - **Banned**: U+202F and U+2009 → U+00A0.
 - The source's punctuation is deliberate: a colon stays a colon, a final period a final period, a label without one gets none.
 - Capitalize as the language does: English Title Case becomes the language's sentence case, nouns aside where the language capitalizes them; a game term keeps the game's capitals.
+  A category word the game also uses (upgrade, building, construction, resource) takes the language's case mid-sentence, even where the game's own strings capitalize it, the ones shown beside it included (`o aprimoramento`, `l’amélioration`).
 - A row name or a hint line stays as short as the English. Where nouns decline, none follows a number variable: build the sentence so the number ends a clause ("…: <count>").
 
 ## Brazilian

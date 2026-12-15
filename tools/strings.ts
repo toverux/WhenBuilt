@@ -7,8 +7,8 @@
 //                                     new strings added untranslated, removed ones dropped, a
 //                                     translation whose English changed cleared. Then registers
 //                                     every language file in mod/metadata.lua and mod/items.lua.
-//   bun tools/strings.ts --set <Language> <json>
-//                                     sets Translation cells from a JSON object of id to text.
+//   bun tools/strings.ts --set <Language> <file.json>
+//                                     sets Translation cells from a JSON file of id to text.
 //   bun tools/strings.ts --check      fails on a duplicate id, on a language file that is not
 //                                     current or has an untranslated string (tools/game.sh verify),
 //                                     on a translation breaking the typography rules below, and on
@@ -401,6 +401,6 @@ if (arg === '--check') {
 } else if (arg && !arg.startsWith('--')) {
   refresh(arg);
 } else {
-  console.log('usage: bun tools/strings.ts <Language> | --set <Language> <json> | --check');
+  console.log('usage: bun tools/strings.ts <Language> | --set <Language> <file.json> | --check');
   process.exitCode = 2;
 }
