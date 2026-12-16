@@ -1,4 +1,7 @@
-Set a building’s settings while it’s still a construction site and optionally get a notification on completion. Once built, the building starts with those settings, so you don’t have to come back to it (or forget to)!
+A pure QoL mod to set a building’s settings and queue upgrades while it’s still a construction site. Optionally get a notification on completion.
+Once built, the building starts with those settings and starts its upgrades, so you don’t have to come back to it (or forget to)!
+
+I actually found that it reduces my stress! Being able to properly set up many buildings in advance and not having to constantly go back and forth and try to keep what’s being built in my working memory greatly increases my focus and peace of mind.
 
 <style ModManagerHeading2>How it works</style>
 Select a construction site. Its panel has a When Built section with the same rows as the finished building’s panel. Change them like you would on the building. The default values are the game’s.
@@ -6,41 +9,35 @@ Select a construction site. Its panel has a When Built section with the same row
 Ctrl+click works like it does on built buildings: it sets the value on every construction site of the same building (not already built ones). Turn on “Notify When Built” to get a notification when the site completes. Click it to jump to the building. A site placed with the game’s Copy button starts with the copied building’s settings.
 
 <style ModManagerHeading2>What you can set</style>
-- Every building: priority, on/off, notify when built.
-- Workplaces: work shifts, worker slots, Heavy Workload, specialist-only workforce. If you have Machine Utopia, shifts can be set to Robots too.
-- Single-shift buildings: which shift they work.
-- Schools, sanatoriums, universities: trained traits or specialization, training mode, trainee slots.
-- Residences: closed slots.
-- Domes: birth policy, immigration, working and services in connected domes.
-- Farms: crops. Food processing plants: recipes.
-- Triboelectric scrubbers, subsurface heaters and other ranged buildings: range. Drone hubs: work radius.
-- Storage and elevators: shuttle access. Mechanized depots: storage mode. Universal depots that are built from a site, such as Red Horizon’s Large Universal Depot: each resource’s storage mode.
-- Train and freight stations: each resource’s storage mode.
-- Hotels: tourists only. Shuttle hubs: transport mode. Stirling generators: open or closed.
-- Buildings with upgrades: queued upgrades, whose construction starts when the building completes.
-- Freight stations: up to 3 placed side by side share one set of settings, which goes to the station they merge into.
+Almost everything you can set on the finished building. Each site shows only the rows its building has.
+
+- <style ModManagerDetailsBold>Every building:</style> priority, on/off, upgrades to start once it’s built.
+- <style ModManagerDetailsBold>Work and housing:</style> shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
+- <style ModManagerDetailsBold>Training:</style> school and sanatorium traits, university specialization and training mode, trainee slots.
+- <style ModManagerDetailsBold>Domes:</style> births, immigration, work and services in connected domes.
+- <style ModManagerDetailsBold>Production:</style> crops, recipes, building ranges, open or closed Stirling generators.
+- <style ModManagerDetailsBold>Storage and transport:</style> storage modes in depots and stations, shuttle access, shuttle hub mode, drone hub radius.
 
 <style ModManagerHeading2>Not covered yet</style>
+These still have to wait for the finished building. They will be covered in future updates.
 
-Due to technical difficulties, these are not supported yet. Some will be implemented in later updates.
-
-The game offers no facilities to list and reuse a built building’s setting rows. The mod cannot just show you all rows in advance dynamically, so it has to repeat them one way or another. The mod avoids hardcoding as much as possible, but there are still a lot of cases to cover by hand, so don’t expect every setting to be present (see below).
-
-- Dome traits filter.
-- Pasture and vegetation harvest choices.
-- Trade pad orders.
-- Cable and pipe switch state.
-- A mechanized depot’s shuttle access.
-- Robotics Hub work radius.
-- Orders like queued drone or rover construction.
+- <style ModManagerDetailsBold>Settings:</style> dome traits filter, pasture and vegetation harvests, cable and pipe switches, mechanized depot shuttle access, Robotics Hub radius.
+- <style ModManagerDetailsBold>Orders:</style> trade pads, drones, rovers.
 
 <style ModManagerHeading2>Game updates</style>
 The mod is built to be as resilient as possible to game updates.
 If an update breaks a setting, the mod turns off just that one and informs you about it in the When Built section. The other settings keep working.
 
+<style ModManagerHeading2>Compatibility with other mods</style>
+Modded buildings based on the game’s own building types get their rows too, upgrades included.
+
+For other cases, When Built might not show the mod’s rows.
+If you use a mod that When Built does not support properly, please make a feature request!
+In any case, When Built should never interfere with other mods.
+
 <style ModManagerHeading2>Removing the mod & savegame safety</style>
 You can remove the mod from a save that has used it, even if that save has settings set in construction sites.
-Those sites will keep what the game copies on its own: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot’s shuttle access, a universal depot’s storage modes and a shuttle hub’s transport mode.
+Those sites will keep what the game already has “hidden” support for, like priority, on/off, shifts, work and residence slots, and some storage settings.
 The rest, like ranges, crops, dome policies and queued upgrades, is dropped safely.
 
 <style ModManagerHeading2>Found a bug?</style>
