@@ -4,7 +4,7 @@ preview's logo glyph, 8x)."""
 
 import os, subprocess, tempfile
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageColor
 from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,12 +14,15 @@ os.makedirs(f'{HERE}/work/cuts', exist_ok=True)
 
 # A style copies one family of the game's glyphs: canvas, glyph scale and centre, outline colour,
 # width (canvas px) and opacity, gradient stops and vector (glyph units), bevel.
-#   gold: notification glyphs (84x72, drawn by the game over a circle).
+#   gold: notification glyphs (84x72, drawn by the game over a circle): facets rising to a ridge,
+#     opaque dark outline. The centre balances the crane-check in that circle.
 #   steel: section header glyphs (72x62): flat, soft diagonal gradient, thin translucent halo.
 #   cream: row glyphs (72x62): chiselled bevel, opaque dark outline.
 STYLES = {
-  'gold': dict(size=(84, 72), scale=50 / 48, centre=(41.5, 35.5), out='#5a2a1b', ow=3.2,
-         stops=[(0, '#fff27e'), (.46, '#ffd338'), (.47, '#ffb51f'), (1, '#e58412')]),
+  'gold': dict(size=(84, 72), scale=50 / 48, centre=(42.5, 32.5), out='#502218', ow=3.2,
+         stops=[(0, '#fff'), (1, '#fff')],
+         chisel=[(-1, '#b05c20'), (-.6, '#cd7828'), (-.15, '#e9a339'), (.2, '#fcc446'),
+             (.55, '#fff056'), (1, '#ffff68')]),
   'steel': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#0d1626', ow=1.0, halo=.6,
          stops=[(0, '#c4d0e4'), (1, '#8896ac')], grad=(10, 6, 38, 44)),
   'cream': dict(size=(72, 62), scale=44 / 48, centre=(36, 31), out='#17232f', ow=1.35,
@@ -38,8 +41,9 @@ MOTIFS = {
               ('line', 'M6,38 H42', 6.5)]),
         dict(prims=[('circle', 16, 10, 7), ('circle', 33, 24, 7), ('circle', 21, 38, 7)])],
   'bell': [BELL],
-  'bell-check': [dict(BELL, transform='translate(-2,-2) scale(.84)'),
-          dict(prims=[('line', 'M24,33 L31,41 L46,22', 8)], paint='b')],
+  # The bell of 'bell', unmoved: switching the row on only adds the arcs.
+  'bell-ringing': [dict(prims=[('line', 'M5.6,8 Q.4,15.5 2,24.5', 3.6),
+                 ('line', 'M42.4,8 Q47.6,15.5 46,24.5', 3.6)]), BELL],
   # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
   'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
                 ('line', 'M8,11 H44', 5.5),
@@ -50,7 +54,7 @@ MOTIFS = {
 OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/when_built.png': ('sliders', 'steel', 1),
   f'{IMAGES}/notify.png': ('bell', 'cream', 1),
-  f'{IMAGES}/notify_on.png': ('bell-check', 'cream', 1),
+  f'{IMAGES}/notify_on.png': ('bell-ringing', 'cream', 1),
   f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
 }
@@ -104,6 +108,26 @@ def emboss(im, width, hi, lo):
              a[..., :3])
   return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
+def chisel(im, out, tones):
+  """Facets rising from every edge of a face (white, in an `out` outline; im is 8x) to a ridge along
+    its middle, lit from the top left and darker toward the bottom. `tones` colours them, from shade
+    (-1) to light (1)."""
+  a = np.asarray(im, dtype=np.float32)
+  blue = ImageColor.getrgb(out)[2]
+  cover = np.clip((a[..., 2] - blue) / (255 - blue), 0, 1)[..., None]
+
+  h = ndimage.gaussian_filter(ndimage.distance_transform_edt(cover[..., 0] > .5), 3)
+  gy, gx = np.gradient(h)
+  fall = np.linspace(1, -1, a.shape[0])[:, None]
+  tone = np.clip((gx * .45 + gy * .89) * .8 + fall * .35 + .05, -1, 1)
+
+  levels = [t for t, _ in tones]
+  colours = np.array([ImageColor.getrgb(c) for _, c in tones])
+  facets = np.dstack([np.interp(tone, levels, colours[:, i]) for i in range(3)])
+
+  a[..., :3] = a[..., :3] * (1 - cover) + facets * cover
+  return Image.fromarray(a.astype(np.uint8), 'RGBA')
+
 with tempfile.TemporaryDirectory() as tmp:
   for out, (motif, style, scale) in OUTPUTS.items():
     s = STYLES[style]
@@ -116,6 +140,8 @@ with tempfile.TemporaryDirectory() as tmp:
     im = Image.open(f'{tmp}/icon.png').convert('RGBA')
     if 'emboss' in s:
       im = emboss(im, **s['emboss'])
+    if 'chisel' in s:
+      im = chisel(im, s['out'], s['chisel'])
     if scale != 8:
       im = im.resize((s['size'][0] * scale, s['size'][1] * scale), Image.LANCZOS)
 
