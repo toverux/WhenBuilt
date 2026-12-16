@@ -64,9 +64,14 @@ Paradox has succeeded when `WBRelease.state()`'s `pdx_version` went up; `tools/g
 
 Paradox's upload then saved the mod, rewriting `mod/metadata.lua` and `mod/items.lua` from memory, Paradox's adjustments included.
 Steam packs the files from disk: restore both from `/tmp/` and copy `state()`'s `pdx_version` into `mod/metadata.lua`, so `git diff mod/` shows only the version, the note and `pdx_version`.
-Then Steam, last, so no later upload clears the screenshots it is still sending:
+Then Steam, last, so no later upload clears the screenshots it is still sending.
+It sends copies of the screenshots named for the version (`dev/release.lua` says why), which `upload` names until they exist:
 
 ```
+v=$(grep -oP "^\t'version', \K\d+" mod/metadata.lua)
+up="$HOME/.local/share/Steam/steamapps/compatdata/3215050/pfx/drive_c/users/steamuser/AppData/Roaming/Surviving Mars Relaunched/WhenBuiltUpload"
+rm -rf "$up" && mkdir -p "$up"
+for f in mod/Images/screenshot-*.jpg; do cp "$f" "$up/$(basename "$f" .jpg)-$v.jpg"; done
 bun tools/sm.ts 'return WBRelease.upload("steam")'
 ```
 

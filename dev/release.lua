@@ -11,6 +11,10 @@
 --   their text for Paradox.
 -- - image: Steam fits the preview into a square tile, Paradox Mods crops it to fill a 16:9 frame:
 --   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg (art/store.py makes both).
+-- - screenshots: Steam gets copies named for the version, which the release copies to
+--   %AppData%/WhenBuiltUpload/ first. The game's Steam uploader re-sends a screenshot in place when
+--   Steam holds one of the same name, and Steam drops one whose file has not changed: a new name
+--   makes the uploader remove every old screenshot and add each one anew.
 -- - version: every save of the ModDef adds 1 to its version in memory, so the file's is restored.
 -- An upload that saves the ModDef (a first upload, a Paradox one) rewrites metadata.lua and
 -- items.lua from memory, in the game's own format.
@@ -26,13 +30,15 @@ local function Mod()
   end
 end
 
--- Opens the Mod Editor, which the upload ops need, and keeps the file's description, image and
--- version. The editor takes up to a minute to open, past the bridge's reply timeout.
+-- Opens the Mod Editor, which the upload ops need, and keeps the file's description, image,
+-- screenshots and version.
+-- The editor takes up to a minute to open, past the bridge's reply timeout.
 function R.open()
   local mod = Mod()
 
   R.description = R.description or mod.description
   R.image = R.image or mod.image
+  R.screenshots = R.screenshots or mod.screenshots
   R.version = R.version or mod.version
 
   if type(next(mod.tags)) == "string" then
@@ -53,8 +59,27 @@ function R.open()
   return table.concat(mod.tags, ", ")
 end
 
+-- Steam's screenshots: each file's copy in %AppData%/WhenBuiltUpload/, named for the version.
+local function SteamScreenshots()
+  local shots, missing = {}, {}
+
+  for i, shot in ipairs(R.screenshots) do
+    local name = shot.path:match("([^/]+)%.jpg$") .. "-" .. R.version .. ".jpg"
+    local path = "AppData/WhenBuiltUpload/" .. name
+
+    shots[i] = ModScreenshot:new { path = path }
+
+    if UIL.MeasureImage(path) == 0 then
+      missing[#missing + 1] = name
+    end
+  end
+
+  return shots, missing
+end
+
 -- Starts an upload; the editor then asks for confirmation. store: "steam" or "paradox".
 -- Answers "editor not open yet" until open() has opened it: the upload needs its window.
+-- A Steam upload then names the screenshot copies still missing, until they exist.
 function R.upload(store)
   local mod = Mod()
 
@@ -67,9 +92,17 @@ function R.upload(store)
   if store == "paradox" then
     mod.description = R.description:gsub("<h OpenUrl [^>]*>(.-)</h>", "%1")
     mod.image = R.image
+    mod.screenshots = R.screenshots
   else
+    local shots, missing = SteamScreenshots()
+
+    if #missing > 0 then
+      return "copy to %AppData%/WhenBuiltUpload/ first: " .. table.concat(missing, ", ")
+    end
+
     mod.description = R.description
     mod.image = R.image:gsub("preview%.jpg$", "preview-steam.jpg")
+    mod.screenshots = shots
   end
 
   local op = store == "paradox" and GedOpUploadModToParadox or GedOpUploadModToSteam
