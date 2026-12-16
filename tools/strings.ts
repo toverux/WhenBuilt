@@ -19,7 +19,8 @@
 //                                     string id (T(id), any other id) the game's Lua source
 //                                     (ModTools/Src) no longer has.
 //                                     And on a T string in a copy of the shared library
-//                                     (mod/Code/Lib*.lua), which every mod ships.
+//                                     (mod/Code/Lib*.lua), which every mod ships, and a string-id
+//                                     block another mod's manifest.json also declares.
 //
 // Prints what it did or found; exit 1 on a failure.
 
@@ -374,9 +375,21 @@ function set(mod: Mod, language: string, file: string): void {
   );
 }
 
-function check(mod: Mod, game: Set<string>): void {
+// all: every mod, whose manifests the mod's string-id block is checked against.
+function check(mod: Mod, game: Set<string>, all: Mod[]): void {
   const { strings, errors } = codeStrings(mod);
   const problems = [...errors];
+  const sharing = all.filter(
+    other => other.folder !== mod.folder && other.stringBlock === mod.stringBlock,
+  );
+
+  if (sharing.length > 0) {
+    problems.push(
+      `${shown(join(mod.dir, 'manifest.json'))}: string-id block ${mod.stringBlock} is also `
+        + `${sharing.map(other => other.folder).join(', ')}'s: take a block no mod declares`,
+    );
+  }
+
   const used = codeGameIds(mod);
   const code = join(mod.payload, 'Code');
 
@@ -434,9 +447,10 @@ const [first, second, third, fourth] = process.argv.slice(2);
 
 if (first === '--check') {
   const game = gameIds();
+  const all = some(undefined);
 
   for (const mod of some(second)) {
-    check(mod, game);
+    check(mod, game, all);
   }
 } else if (first && second === '--set' && third && fourth) {
   set(one(first), third, fourth);

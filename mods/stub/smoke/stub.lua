@@ -1,0 +1,100 @@
+-- Smoke test, the stub's one step: its copy of the shared library and its string work, and its
+-- library copy and When Built's stay apart.
+--   namespace  SmrStub is the stub's own table, with its own copy of each library function, none
+--              of them also a global.
+--   log        its lines start with its title.
+--   guard      Guard returns a call's results, records a failure once with one log line.
+--   string     its T string carries its id from its block.
+--   complete   on one completion, ConstructionSite.Complete runs its hook and When Built's, each
+--              reached by its own key on the class.
+--   health     it disabled nothing and recorded no failure.
+-- The game's "mod-related problem" popup is off during the injected failure.
+
+local M = rawget(_G, "SmrStub")
+local WB = rawget(_G, "WhenBuilt")
+if type(M) ~= "table" or type(WB) ~= "table" then
+  return "FAIL stub: SmrStub or WhenBuilt is not loaded"
+end
+
+local lines = {}
+local function Expect(ok, what)
+  if not ok then
+    lines[#lines + 1] = what
+  end
+end
+
+-- namespace
+Expect(M ~= WB, "namespace: SmrStub is WhenBuilt's table")
+for name, value in pairs(M) do
+  if type(value) == "function" then
+    Expect(rawget(_G, name) ~= value, "namespace: " .. name .. " is also a global")
+    Expect(WB[name] ~= value, "namespace: " .. name .. " is When Built's function")
+  end
+end
+
+-- log
+local token = tostring(RealTime())
+M.Log("smoke %s", token)
+Expect(ModMessageLog[#ModMessageLog]:ends_with("Stub: smoke " .. token), "log: no title prefix")
+
+-- guard
+local ok, value = M.Guard("smoke ok", function(x)
+  return x + 1
+end, 1)
+Expect(ok == true and value == 2, "guard: did not return the call's results")
+
+local reporting = config.DisableErrorReporting
+config.DisableErrorReporting = true
+ok = M.Guard("smoke injected", error, "injected")
+config.DisableErrorReporting = reporting
+
+Expect(ok == false and M.failures["smoke injected"] == 1, "guard: failure not recorded once")
+Expect(
+  ModMessageLog[#ModMessageLog]:find("Stub: smoke injected failed", 1, true),
+  "guard: no log line"
+)
+M.failures["smoke injected"] = nil
+
+-- string
+Expect(TGetID(M.SUMMARY) == 594802001001, "string: id is not 594802001001")
+Expect(_InternalTranslate(M.SUMMARY) ~= "", "string: translates empty")
+
+-- complete
+local WB_KEY = "WhenBuiltApplyExtras"
+Expect(
+  M.complete_key == "SmrStubCompleted",
+  "complete: the stub's key is " .. tostring(M.complete_key)
+)
+Expect(type(ConstructionSite[M.complete_key]) == "function", "complete: no stub hook on the class")
+Expect(type(ConstructionSite[WB_KEY]) == "function", "complete: no When Built hook on the class")
+Expect(ConstructionSite[M.complete_key] ~= ConstructionSite[WB_KEY], "complete: one hook for both")
+
+local site = PlaceConstructionSite(UICity, "SolarPanel", point(100000, 470000), 0)
+site.copy_params = {}
+M.completed = nil
+
+-- When Built's hook runs only for a site with copy_params; its recorder calls it through.
+local wb_hook, wb_ran = ConstructionSite[WB_KEY], nil
+ConstructionSite[WB_KEY] = function(bld, ...)
+  wb_ran = bld
+  return wb_hook(bld, ...)
+end
+local ran, bld = pcall(site.Complete, site, true)
+ConstructionSite[WB_KEY] = wb_hook
+
+Expect(ran, "complete: Complete failed: " .. tostring(bld))
+Expect(M.completed == site, "complete: the stub's hook did not run")
+Expect(wb_ran ~= nil and wb_ran == bld, "complete: When Built's hook did not run")
+if ran and IsValid(bld) then
+  DoneObject(bld)
+end
+
+-- health
+for _, entry in ipairs(M.disabled) do
+  lines[#lines + 1] = "health: disabled " .. entry.what .. ": " .. entry.why
+end
+for context, count in sorted_pairs(M.failures) do
+  lines[#lines + 1] = "health: failed " .. context .. " (" .. count .. "x)"
+end
+
+return #lines == 0 and "PASS stub" or "FAIL stub\n" .. table.concat(lines, "\n")

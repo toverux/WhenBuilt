@@ -19,7 +19,7 @@ Popups and story events then take their first choice instead of pausing the game
 
 One Lua file in a scratch folder, run with `bun tools/sm.ts -f`, that calls `Begin`, builds through the helpers (they track what they place for `Clear`), selects the subject, and keeps every handle on `SmrPlay`.
 
-- **Where:** around (300000, 440000) on the fixture, between its dome and the smoke test's row.
+- **Where:** around (300000, 440000) on the fixture, between its dome and the row the smoke tests place on.
 - **Drones:** `Hub(pos)`: a hub working unpowered, its drones never short of battery. A subject is served once `#bld.command_centers > 0`, within the hub's `work_radius`.
 - **Resources:** `Depot(pos)`: a depot full of every resource.
 - **Control:** a `Site` beside the subject, of a template drones build (`Site` refuses an `instant_build` one). It completing proves drones reach the spot, which `terrain.IsPassable` cannot tell: it answers false on open ground.
