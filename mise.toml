@@ -39,7 +39,7 @@ usage = 'arg "[mod]"'
 run = "stylua --check ${usage_mod:+lib mods/}${usage_mod:-.}"
 
 [tasks."check:strings"]
-description = "Fails on a duplicate string id, one outside its mod's block, or a language table not current or not fully translated."
+description = "Fails on a duplicate string id, one outside its mod's block, a block two mods declare, a T string in a library copy, or a language table not current or not fully translated."
 usage = 'arg "[mod]"'
 run = "bun tools/strings.ts --check ${usage_mod:-}"
 
@@ -49,7 +49,7 @@ usage = 'arg "[mod]"'
 run = "bun tools/description.ts --check ${usage_mod:-}"
 
 [tasks."check:lib"]
-description = "Fails on a copy of the shared library (lib/) that differs from it, or a mod's code list (metadata.lua, items.lua) not opening with the copies."
+description = "Fails on a copy of the shared library (lib/) that differs from it, a Lib*.lua with no source in lib/, or a mod's code list (metadata.lua, items.lua) not opening with the copies."
 usage = 'arg "[mod]"'
 run = "bun tools/lib.ts --check ${usage_mod:-}"
 

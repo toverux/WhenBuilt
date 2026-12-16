@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs; the commands are
-# described in AGENTS.md (tools/game.sh) and the usage line at the bottom. dismiss closes message
-# boxes ("Mod Flagged" after a mod Lua error) and story popups, and releases the pause a popup
-# closed by code leaves behind. A [mod] argument is a folder name under mods/ (tools/mods.ts):
-# that mod, or every mod with none.
+# described in docs/agents/game.md and the usage line at the bottom. dismiss closes message boxes
+# ("Mod Flagged" after a mod Lua error) and story popups, and releases the pause a popup closed by
+# code leaves behind. A [mod] argument is a folder name under mods/ (tools/mods.ts): that mod, or
+# every mod with none.
 set -euo pipefail
 
 APPID=3215050
