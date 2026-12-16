@@ -1,12 +1,12 @@
 #!/bin/bash
-# art/capture.sh setup | panels | factory | dome | all | teardown
-# Captures the store images' raw material from the running game into art/work/captures/ (see AGENTS.md).
+# mods/when-built/art/capture.sh setup | panels | factory | dome | all | teardown
+# Captures the store images' raw material from the running game into work/captures/ (AGENTS.md).
 set -u
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../.."
 
 SHOTS="$HOME/.local/share/Steam/steamapps/compatdata/3215050/pfx/drive_c/users/steamuser/AppData/Roaming/Surviving Mars Relaunched/shots"
-OUT=art/work/captures
+OUT=mods/when-built/art/work/captures
 
 mkdir -p "$OUT" "$SHOTS"
 
@@ -45,7 +45,7 @@ matte() { # NAME: the interface over black, then over white.
 selected() { lua "Art.Select(\"$1\")"; sleep 1.5; }   # The panel takes a moment to open.
 
 setup() {
-  bun tools/sm.ts -f art/capture.lua >/dev/null
+  bun tools/sm.ts -f mods/when-built/art/capture.lua >/dev/null
   lua 'Art.Mode(3840, 2160)'; sleep 6
   lua 'Art.Setup()'; sleep 3
   lua 'Art.Setup2()'; sleep 4

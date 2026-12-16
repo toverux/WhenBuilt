@@ -1,4 +1,5 @@
 art/work/
+mods/*/art/work/
 dev/DevBridge/Inbox/
 # The Mod Editor writes these in its own layout, which tools/strings.ts edits by pattern.
 **/metadata.lua

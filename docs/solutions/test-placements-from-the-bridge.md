@@ -28,4 +28,4 @@ tags: [smoke, bridge, placement, fixture, freight]
 
 ## Prevention
 
-`dev/smoke/defaults.lua` holds the working pattern: it skips `instant_build` and places spires in the fixture dome.
+`mods/when-built/smoke/defaults.lua` holds the working pattern: it skips `instant_build` and places spires in the fixture dome.

@@ -1,13 +1,14 @@
 #!/usr/bin/env bun
 // Tripwire for game updates: every infopanel button action the game ships (OnPressParam in its XDef
 // source, ModTools/Src) must be a SETTINGS toggle (mod/Code/Settings.lua) or a line of
-// dev/smoke/buttons.txt with its reason. Prints PASS, or FAIL with the actions to look at and the
+// checks/buttons.txt with its reason. Prints PASS, or FAIL with the actions to look at and the
 // skip lines naming an action the game lacks. Exit 1 on FAIL. Needs no running game.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const repo = join(import.meta.dir, '..');
+// The mod's folder, which the paths below start from.
+const mod = join(import.meta.dir, '..');
 const source = join(
   process.env.HOME!,
   '.local/share/Steam/steamapps/common/Project Spark/ModTools/Src',
@@ -40,13 +41,13 @@ for (const file of xdefDirs.flatMap(luaFiles)) {
 
 const toggles = new Set(
   [
-    ...readFileSync(join(repo, 'mod/Code/Settings.lua'), 'utf8').matchAll(/toggle = "(\w+)"/g),
+    ...readFileSync(join(mod, 'mod/Code/Settings.lua'), 'utf8').matchAll(/toggle = "(\w+)"/g),
   ].map(match => match[1]!),
 );
 
 const skipped = new Map<string, string>();
 
-for (const line of readFileSync(join(repo, 'dev/smoke/buttons.txt'), 'utf8').split('\n')) {
+for (const line of readFileSync(join(mod, 'checks/buttons.txt'), 'utf8').split('\n')) {
   const match = line.match(/^(\w+): (.+)$/);
 
   if (match) {
@@ -65,10 +66,10 @@ if (actions.size === 0) {
 } else if (uncovered.length > 0 || stale.length > 0) {
   const lines = [
     ...uncovered.map(
-      action => `new button action, not a setting nor in dev/smoke/buttons.txt: ${action}`,
+      action => `new button action, not a setting nor in checks/buttons.txt: ${action}`,
     ),
     ...stale.map(
-      action => `dev/smoke/buttons.txt lists ${action}, which the game no longer has`,
+      action => `checks/buttons.txt lists ${action}, which the game no longer has`,
     ),
   ];
   console.log(`FAIL buttons\n${lines.join('\n')}`);

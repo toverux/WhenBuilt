@@ -1,4 +1,4 @@
--- Dev-only building template for dev/smoke: the game's Universal Depot, built from a site as other
+-- Dev-only building template for smoke: the game's Universal Depot, built from a site as other
 -- mods' universal depots are (Red Horizon's Large Universal Depot).
 -- The game's own builds instantly: a site of it completes as soon as it is placed. Never publish.
 

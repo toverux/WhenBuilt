@@ -1,7 +1,7 @@
 -- Starts the smoke fixture: a new game on a fixed landing site and seed, the way the release
 -- build's missing AgentNewGame (Lua/AgentPlayTest.lua, developer builds only) does, plus a dome for
--- the spires defaults.lua places. Runs in a real-time thread; the result (true or an error string)
--- lands in the global WhenBuiltFixture, which tools/game.sh fixture polls.
+-- the spires When Built's smoke/defaults.lua places. Runs in a real-time thread; the result (true
+-- or an error string) lands in the global WhenBuiltFixture, which tools/game.sh fixture polls.
 
 rawset(_G, "WhenBuiltFixture", nil)
 local LATITUDE, LONGITUDE, SEED = 10, 20, 12345

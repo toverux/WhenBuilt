@@ -1,6 +1,7 @@
-"""Captures to the pieces store.py composes. Usage: python3 art/cut.py (after art/capture.sh)
-Reads art/work/captures/, writes art/work/cuts/panel-<name>.png, art/work/cuts/notification.png and
-art/work/scenes/<name>.jpg.
+"""Captures to the pieces store.py composes.
+Usage: python3 mods/when-built/art/cut.py (after capture.sh)
+Reads work/captures/, writes work/cuts/panel-<name>.png, work/cuts/notification.png and
+work/scenes/<name>.jpg.
 A matte pair is the interface captured over a black then a white full-screen window: per pixel,
 alpha = 1 - (white - black) and colour = black / alpha, so a cut keeps the game's own
 transparency."""

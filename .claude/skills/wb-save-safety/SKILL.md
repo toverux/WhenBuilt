@@ -10,16 +10,16 @@ Keep the scratch scripts in `/tmp`; placement traps are in [`docs/solutions/test
 
 ## 1. Stage
 
-A staged save holds sites placed unbuilt, each with the `copy_params` its `dev/smoke/place.lua` case writes, at positions a later script finds them by.
+A staged save holds sites placed unbuilt, each with the `copy_params` its `mods/when-built/smoke/place.lua` case writes, at positions a later script finds them by.
 Write two scripts from a `place.lua` case table: one places the sites, the other completes them, puts them in the global `WhenBuiltSmoke` as `place.lua` does, and reports each building's fields.
 Skip cases with an `after`: it acts on a built building.
 
 ## 2. The previous release's save
 
-1. `git worktree add /tmp/<dir> <previous release tag>`, and point the `Mods/WhenBuilt` symlink (under `%AppData%`) at its `mod/`.
+1. `git worktree add /tmp/<dir> <previous release tag>`, and point the `Mods/WhenBuilt` link at its payload: `tools/game.sh link when-built /tmp/<dir>/<payload>`, the payload being `mod/` in a release made before the move to `mods/`, `mods/when-built/mod/` after.
 2. `game.sh stop`, `start`, `wait`, `fixture`; confirm `ModsLoaded` holds the release's code, then stage from the tag's `place.lua` cases and `game.sh save <name>`.
-3. Point the symlink back at the repo's `mod/`, restart, `game.sh load` the save.
-4. Load the play harness (`bun tools/sm.ts -f dev/play.lua`), call `WhenBuiltPlay.Begin("pause")`, complete the sites, then run `dev/smoke/check.lua` twice: it checks the buildings, then their copies. Done when both PASS and `game.sh errors` is empty.
+3. Point the link back at the repo's payload (`tools/game.sh link`), restart, `game.sh load` the save.
+4. Load the play harness (`bun tools/sm.ts -f dev/play.lua`), call `WhenBuiltPlay.Begin("pause")`, complete the sites, then run `mods/when-built/smoke/check.lua` twice: it checks the buildings, then their copies. Done when both PASS and `game.sh errors` is empty.
 
 ## 3. A save loaded without the mod
 

@@ -10,7 +10,8 @@
 --   (as a link or as text); its sidebar shows the ModDef's external_links instead. Links become
 --   their text for Paradox.
 -- - image: Steam fits the preview into a square tile, Paradox Mods crops it to fill a 16:9 frame:
---   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg (art/store.py makes both).
+--   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg
+--   (mods/when-built/art/store.py makes both).
 -- - screenshots: Steam gets copies named for the version, which the release copies to
 --   %AppData%/WhenBuiltUpload/ first. The game's Steam uploader re-sends a screenshot in place when
 --   Steam holds one of the same name, and Steam drops one whose file has not changed: a new name

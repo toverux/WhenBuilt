@@ -1,72 +1,14 @@
-# When Built
+# Surviving Mars: Relaunched mods
 
-A Surviving Mars: Relaunched mod. Select a construction site and set what the building will be like: priority, work shifts, ranges, crops, dome policies, and more. The building starts with those settings the moment it's built. You can also ask for a notification when it completes.
-
-![When Built: set up a building while it is still a construction site](mod/Images/preview.jpg)
+My mods for Surviving Mars: Relaunched, each in its own folder under `mods/`.
 
 <table>
 <tr>
-  <td>
-    <img src="mod/Images/screenshot-1.jpg" alt="A construction site's When Built section next to the finished building's panel">
-  </td>
-  <td>
-    <img src="mod/Images/screenshot-2.jpg" alt="Dome policies set on a dome construction site">
-  </td>
-</tr>
-<tr>
-  <td>
-    <img src="mod/Images/screenshot-3.jpg" alt="When Built sections on a university, a farm, a dome and an apartment building">
-  </td>
-  <td>
-    <img src="mod/Images/screenshot-4.jpg" alt="The settings When Built does not cover yet">
+  <td width="50%">
+    <a href="mods/when-built/README.md"><img src="mods/when-built/mod/Images/preview.jpg" alt="When Built"></a>
+    <h3><a href="mods/when-built/README.md">When Built</a></h3>
+    <p>Set a building’s priority, shifts, ranges, crops and more on its construction site. It starts with them the moment it’s built.</p>
+    <p><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3856617054">Steam Workshop</a> · <a href="https://mods.paradoxplaza.com/mods/172286/Any">Paradox Mods</a></p>
   </td>
 </tr>
 </table>
-
-## How to use it
-
-Select a construction site. Its panel gets a When Built section with the same rows the finished building's panel has. Change them like you would on the building. Rows you leave alone keep the game's defaults.
-
-Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, a dome's policies on every dome site, and a station's resource storage mode on every train and freight station site.
-
-Turn on Notify When Built to get a notification when the site completes. Click it to jump to the building.
-
-A site placed with the game's Copy button starts with the copied building's settings, and its rows show them. A copy, or the rebuild of a destroyed building, also queues the upgrades the original has on or is constructing (a switched-off one isn't copied). Drones haul their resources once it's built, unless you unqueue them on the site.
-
-## What you can set
-
-- Every building: priority, on/off, notify when built.
-- Workplaces: work shifts, worker slots, Heavy Workload, specialist-only workforce. With the DLC that adds Robots, shifts can also be set to Robots.
-- Single-shift buildings (farms, ministries...): which shift they work.
-- Schools, sanatoriums, universities: trained traits or specialization, training mode, trainee slots.
-- Residences: closed slots.
-- Domes: birth policy, immigration, working and services in connected domes.
-- Farms: crops. Food processing plants: recipes.
-- Triboelectric scrubbers, subsurface heaters and other ranged buildings: range. Drone hubs: work radius.
-- Storage and elevators: shuttle access. Mechanized depots: storage mode. Universal depots that are built from a site, such as Red Horizon's Large Universal Depot: each resource's storage mode.
-- Train and freight stations: each resource's storage mode.
-- Hotels: tourists only. Shuttle hubs: transport mode. Stirling generators: open or closed.
-- Buildings with upgrades: queued upgrades, whose construction starts when the building completes.
-- Freight stations: lines built side by side share one set of settings, which goes to the station they become.
-
-## Not covered yet
-
-- Dome traits filter.
-- Pasture and vegetation harvest choices.
-- Trade pad orders.
-- Cable and pipe switch state.
-- Mechanized depot shuttle access: the game stores it on an object the depot creates later.
-- Robotics hub work radius.
-- Orders such as drone or rover construction.
-
-## Compatibility
-
-A game update can rename something a setting relies on. When that happens, the mod turns that one setting off, says so in the When Built section, and keeps the rest working.
-
-## Removing the mod
-
-A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access, a universal depot's storage modes and a shuttle hub's transport mode. The others, such as ranges, crops, dome policies, an elevator's shuttle access and queued upgrades, need the mod and are dropped.
-
-## Reporting a problem
-
-The mod writes lines starting with `When Built:` to the game log, including one per configured building listing what it applied. The logs are in `%AppData%\Surviving Mars Relaunched\logs\`. Attach the latest one to your report.

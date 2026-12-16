@@ -1,5 +1,5 @@
 """Row icons from the game's top-bar button sprites.
-Usage: python3 art/buttons.py (after art/unpack.sh)
+Usage: python3 mods/when-built/art/buttons.py (after art/unpack.sh)
 Writes mod/Images/Buttons/<name>.png: the glyph of each sprite, alone on a 72x62 section canvas.
 A sprite (144x84) is two 72x84 columns, idle and rollover, each with an upright hex baked in.
 Rows.lua BUTTON_BACKS lists the same names: a new one goes in both."""
@@ -9,7 +9,8 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = f'{HERE}/work/game/IconsRemaster/IPButtons'
+# The game's files, which the repo's art/unpack.sh unpacks.
+SRC = f'{HERE}/../../../art/work/game/IconsRemaster/IPButtons'
 OUT = f'{HERE}/../mod/Images/Buttons'
 
 PLAIN = ['normal_priority', 'high_priority', 'urgent_priority', 'specialization_all',

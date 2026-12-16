@@ -1,5 +1,5 @@
 # Infopanel button actions (OnPressParam in the game's XDef source) that no SETTINGS toggle
-# covers, each with why. tools/buttons.ts fails on an action missing from both, and on a line
+# covers, each with why. checks/buttons.ts fails on an action missing from both, and on a line
 # here the game no longer has. Format: Action: reason
 TogglePriority: covered by the priority setting, whose row draws the button
 ActionCommunicate: mystery action, not a setting

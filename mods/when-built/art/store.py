@@ -1,7 +1,8 @@
-"""The store images. Usage: python3 art/store.py (after art/unpack.sh, art/icons.py and art/cut.py)
+"""The store images.
+Usage: python3 mods/when-built/art/store.py (after art/unpack.sh, icons.py and cut.py)
 Writes mod/Images/preview.jpg and mod/Images/screenshot-1..4.jpg, all 1920x1080, and the square
 mod/Images/preview-steam.jpg, each under the 1 MB the Steam upload allows.
-Texts come from art/texts.txt."""
+Texts come from texts.txt."""
 
 import os
 import numpy as np
@@ -9,7 +10,8 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK, OUT = f'{HERE}/work', f'{HERE}/../mod/Images'
-GAME = f'{WORK}/game'
+# The game's files, which the repo's art/unpack.sh unpacks.
+GAME = f'{HERE}/../../../art/work/game'
 SECTIONS = f'{GAME}/IconsRemaster/Sections'
 TITLE_BLUE, TEXT, SOFT, CREAM = ((150, 200, 255, 255), (240, 240, 244, 255), (205, 215, 235, 255),
                  (236, 222, 196, 255))

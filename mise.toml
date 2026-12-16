@@ -20,45 +20,54 @@ run = ["mise self-update", "mise up --interactive --bump"]
 
 # check:* are READ-ONLY: they verify and write nothing. Their in-place counterparts are fix:*.
 # The in-game checks are `tools/game.sh smoke` and `tools/game.sh verify`, which runs these too.
+# A task taking [mod] (a folder name under mods/) acts on that mod, or on every mod with none.
 
 [tasks."check"]
-description = "Verify read-only, no game needed: Lua formatting, the language tables, the infopanel buttons, the game rules the rows or Ctrl+click mirror, the store texts."
-run = ["mise check:stylua", "mise check:strings", "mise check:buttons", "mise check:pins", "mise check:description"]
+description = "Verify read-only, no game needed: the language tables, Lua formatting, the store texts, each mod's own checks (mods/<mod>/checks/)."
+usage = 'arg "[mod]" help="A folder name under mods/; every mod when omitted."'
+run = [
+  "mise check:strings ${usage_mod:-}",
+  "mise check:stylua ${usage_mod:-}",
+  "mise check:description ${usage_mod:-}",
+  "mise check:own ${usage_mod:-}",
+]
 
 [tasks."check:stylua"]
 description = "Verifies the Lua formatting and syntax with StyLua (read-only, `mise fix` writes)."
-run = "stylua --check ."
+usage = 'arg "[mod]"'
+run = "stylua --check ${usage_mod:+mods/}${usage_mod:-.}"
 
 [tasks."check:strings"]
-description = "Fails on a duplicate string id, or a language table not current or not fully translated."
-run = "bun tools/strings.ts --check"
-
-[tasks."check:buttons"]
-description = "Fails on a game infopanel button action neither a SETTINGS toggle nor listed in dev/smoke/buttons.txt."
-run = "bun tools/buttons.ts"
-
-[tasks."check:pins"]
-description = "Fails on a game rule the rows or Ctrl+click mirror that the game's source no longer holds."
-run = "bun tools/pins.ts"
+description = "Fails on a duplicate string id, one outside its mod's block, or a language table not current or not fully translated."
+usage = 'arg "[mod]"'
+run = "bun tools/strings.ts --check ${usage_mod:-}"
 
 [tasks."check:description"]
-description = "Fails on a store text (docs/store/) that mod/metadata.lua does not hold, or one too long to upload."
-run = "bun tools/description.ts --check"
+description = "Fails on a store text (mods/<mod>/store/) that the mod's metadata.lua does not hold, or one too long to upload."
+usage = 'arg "[mod]"'
+run = "bun tools/description.ts --check ${usage_mod:-}"
+
+[tasks."check:own"]
+description = "Runs each mod's own checks, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the game rules the rows or Ctrl+click mirror)."
+usage = 'arg "[mod]"'
+run = "bun tools/mods.ts ${usage_mod:-} >/dev/null || exit; status=0; for check in mods/${usage_mod:-*}/checks/*.ts; do [ -e \"$check\" ] || continue; bun \"$check\" || status=1; done; exit $status"
 
 # FIX TASKS
 # =========
 
 [tasks."fix"]
-description = "Formats the Lua code in place with StyLua, and copies the store texts into mod/metadata.lua."
-run = ["stylua .", "mise fix:description"]
+description = "Formats the Lua code in place with StyLua, and copies each mod's store texts into its metadata.lua."
+usage = 'arg "[mod]" help="A folder name under mods/; every mod when omitted."'
+run = ["mise fix:description ${usage_mod:-}", "stylua ${usage_mod:+mods/}${usage_mod:-.}"]
 
 [tasks."fix:description"]
-description = "Copies the store texts (docs/store/) into mod/metadata.lua, where the game uploads them from."
-run = "bun tools/description.ts"
+description = "Copies a mod's store texts (mods/<mod>/store/) into its mod/metadata.lua, where the game uploads them from."
+usage = 'arg "[mod]"'
+run = "bun tools/description.ts ${usage_mod:-}"
 
 # ASSETS
 # ======
 
 [tasks."images:optimize"]
-description = "Losslessly recompresses the PNGs the mod ships (mod/Images). Changes no pixel; run it after a script of art/ rewrites one."
-run = "oxipng -o max --strip safe -r mod/Images"
+description = "Losslessly recompresses the PNGs each mod ships (mods/<mod>/mod/Images). Changes no pixel; run it after an art script rewrites one."
+run = "oxipng -o max --strip safe -r mods/*/mod/Images"

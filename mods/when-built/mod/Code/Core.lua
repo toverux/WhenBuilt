@@ -27,7 +27,7 @@ end
 
 M.disabled = {} -- { what, why } of each setting or hook turned off (M.hook_problems, Validate).
 M.hook_problems = {}
-M.failures = {} -- context -> count, for dev/smoke.
+M.failures = {} -- context -> count, for smoke/.
 
 -- Runs fn(...) and returns true and its results, or false and the error. The first failure in a
 -- context goes through procall, which logs the error with its stack and lets the game flag the mod;
@@ -59,7 +59,7 @@ end
 ---- Settings model -------------------------------------------------------------
 
 -- Site classes whose Complete does not run ConstructionSite.Complete, which applies copy_params and
--- calls the mod (Hooks.lua): their rows would apply nothing. dev/smoke/panels.lua fails on a site
+-- calls the mod (Hooks.lua): their rows would apply nothing. smoke/panels.lua fails on a site
 -- class with a Complete of its own that it has not classified.
 M.OWN_COMPLETE = {
   "LandscapeConstructionSiteBase",
@@ -665,4 +665,4 @@ M.Is, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
   Is, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
-M.Observed = Observed -- For dev/smoke.
+M.Observed = Observed -- For smoke/.

@@ -7,7 +7,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const repo = join(import.meta.dir, '..');
+// The mod's folder, which the paths below start from.
+const mod = join(import.meta.dir, '..');
 const source = join(
   process.env.HOME!,
   '.local/share/Steam/steamapps/common/Project Spark/ModTools/Src',
@@ -46,7 +47,7 @@ const failures: string[] = [];
 
 // A toggle broadcasts in the game when one of its definitions takes a broadcast parameter. A
 // SETTINGS entry with broadcast = false has a row that does not.
-const settings = readFileSync(join(repo, 'mod/Code/Settings.lua'), 'utf8');
+const settings = readFileSync(join(mod, 'mod/Code/Settings.lua'), 'utf8');
 
 for (const entry of settings.split(/\bkey = "/).slice(1)) {
   const key = entry.match(/^(\w+)"/)![1]!;

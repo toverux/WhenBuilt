@@ -1,5 +1,6 @@
-"""The mod's own icons, drawn as SVG and rendered through inkscape. Usage: python3 art/icons.py
-Writes mod/Images/{when_built,notify,notify_on,notification}.png and art/work/cuts/badge.png (the
+"""The mod's own icons, drawn as SVG and rendered through inkscape.
+Usage: python3 mods/when-built/art/icons.py
+Writes mod/Images/{when_built,notify,notify_on,notification}.png and work/cuts/badge.png (the
 preview's logo glyph, 8x)."""
 
 import os, subprocess, tempfile

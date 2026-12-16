@@ -1,4 +1,4 @@
--- Scene and helpers for art/capture.sh, sent through the bridge. State lives in the global Art.
+-- Scene and helpers for capture.sh, sent through the bridge. State lives in the global Art.
 -- Positions are for the map of `tools/game.sh fixture`.
 
 local A = rawget(_G, "Art") or { made = {}, hidden = {} }

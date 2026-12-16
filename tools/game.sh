@@ -2,13 +2,40 @@
 # Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs; the commands are
 # described in AGENTS.md (tools/game.sh) and the usage line at the bottom. dismiss closes message
 # boxes ("Mod Flagged" after a mod Lua error) and story popups, and releases the pause a popup
-# closed by code leaves behind.
+# closed by code leaves behind. A [mod] argument is a folder name under mods/ (tools/mods.ts):
+# that mod, or every mod with none.
 set -euo pipefail
 
 APPID=3215050
 HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HERE")"
+MODS="$ROOT/mods"
+BRIDGE="$ROOT/dev/DevBridge"
 APPDATA="$HOME/.local/share/Steam/steamapps/compatdata/$APPID/pfx/drive_c/users/steamuser/AppData/Roaming/Surviving Mars Relaunched"
 LOGS="$APPDATA/logs"
+
+# Each mod as "<folder>\t<id>\t<title>", from tools/mods.ts.
+mod_table() { bun "$HERE/mods.ts"; }
+
+mod_folders() { mod_table | cut -f1; }
+
+# Exits listing the mods unless $1 is one.
+need_mod() {
+  [ -n "${1:-}" ] && [ -e "$MODS/$1/manifest.json" ] && return
+  echo "${1:+no such mod: $1; }mods: $(mod_folders | paste -sd ' ')" >&2
+  exit 2
+}
+
+# $1, checked, or every mod.
+mods_for() {
+  if [ -n "${1:-}" ]; then need_mod "$1"; echo "$1"; else mod_folders; fi
+}
+
+# A mod's id or title: mod_field when-built id.
+mod_field() {
+  mod_table | awk -F '\t' -v folder="$1" -v field="$2" \
+    '$1 == folder { print field == "id" ? $2 : $3 }'
+}
 
 pid() { pgrep -x Mars.exe || true; }
 
@@ -86,7 +113,8 @@ load_save() {
 }
 
 reload() {
-  bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "WhenBuilt") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
+  need_mod "${1:-}"
+  bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "'"$(mod_field "$1" id)"'") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
 }
 
 # Prints the save's file name.
@@ -102,43 +130,36 @@ save_game() {
   echo "save error: $err" >&2; return 1
 }
 
-# Runs dev/smoke/<step>.lua in the game; a step that does not run (a Lua error, no reply) prints its
-# error and a FAIL line, which smoke's FAIL test catches.
-step() { bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"; }
+# Runs mods/$SMOKE_MOD/smoke/<step>.lua in the game; a step that does not run (a Lua error, no
+# reply) prints its error and a FAIL line, which smoke's FAIL test catches.
+step() {
+  bun "$HERE/sm.ts" -f "$MODS/$SMOKE_MOD/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"
+}
 
 # Smoke runs paused under the play harness (dev/play.lua): a popup or disaster cannot reach it.
+# Each mod's mods/<mod>/smoke/sequence.sh calls step and sleep, its steps and waits its own; the
+# mods run in folder-name order, each one's lines under its name.
 smoke() {
-  local out=""
+  local folders failed="" out
+  folders="$(mods_for "${1:-}")"
 
-  bun "$HERE/sm.ts" -f "$HERE/../dev/play.lua" >/dev/null
+  bun "$HERE/sm.ts" -f "$ROOT/dev/play.lua" >/dev/null
   bun "$HERE/sm.ts" 'WhenBuiltPlay.Begin("pause") return true' >/dev/null
-  out+=$'\n'"$(step place)"
-  sleep 2
-  out+=$'\n'"$(step check)"
-  sleep 2
-  out+=$'\n'"$(step check)"
-  out+=$'\n'"$(step freight)"
-  sleep 2
-  out+=$'\n'"$(step freight)"
-  sleep 2
-  out+=$'\n'"$(step freight)"
-  out+=$'\n'"$(SM_TIMEOUT_MS=30000 step panels)"
-  out+=$'\n'"$(step broadcast)"
-  sleep 2
-  out+=$'\n'"$(step broadcast)"
-  out+=$'\n'"$(step defaults)"
-  sleep 3
-  out+=$'\n'"$(SM_TIMEOUT_MS=30000 step defaults)"
-  out+=$'\n'"$(step faults)"
-  out+=$'\n'"$(step health)"
-  bun "$HERE/sm.ts" 'WhenBuiltPlay.End() return true' >/dev/null || out+=$'\n'"FAIL play: no result"
+  for SMOKE_MOD in $folders; do
+    # shellcheck source=/dev/null # each mod's own sequence
+    out="$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
+    printf '== %s\n%s\n' "$SMOKE_MOD" "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
+    case "$out" in *FAIL*) failed+=" $SMOKE_MOD" ;; esac
+  done
+  bun "$HERE/sm.ts" 'WhenBuiltPlay.End() return true' >/dev/null || failed+=" play"
 
-  printf '%s\n' "${out#$'\n'}" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
-  case "$out" in *FAIL*) return 1 ;; esac
+  [ -z "$failed" ] && return
+  echo "FAIL smoke:$failed"
+  return 1
 }
 
 fixture() {
-  bun "$HERE/sm.ts" -f "$HERE/../dev/smoke/newgame.lua" >/dev/null
+  bun "$HERE/sm.ts" -f "$ROOT/dev/fixture.lua" >/dev/null
   local result
 
   for _ in $(seq 1 60); do
@@ -156,28 +177,94 @@ fixture() {
   return 1
 }
 
-# Lines of the newest log that report a mod failure: When Built's own, or a [LUA ERROR] whose stack
-# runs through Mod/WhenBuilt/, except faults.lua's injected one.
+# Lines of the newest log that report a mod failure: a mod's own (its title then "failed"), or a
+# [LUA ERROR] whose stack runs through Mod/<ModId>/, except the injected ones of smoke's faults.
 mod_errors() {
   bun "$HERE/sm.ts" 'FlushLogFile() return true' >/dev/null
-  local file; file="$(newest_log)"
-  awk '
+  local file folder ids="" titles="" quote='s/[][\.*^$+?(){}|/]/\\&/g'
+  file="$(newest_log)"
+
+  for folder in $(mod_folders); do
+    ids+="${ids:+|}$(mod_field "$folder" id | sed "$quote")"
+    titles+="${titles:+|}$(mod_field "$folder" title | sed "$quote")"
+  done
+  # Through the environment: awk -v would unescape the regex's backslashes.
+  STACK="Mod/($ids)/" OWN="($titles): .* failed" awk '
     /^\[LUA ERROR\]/ { if (head != "" && mod && head !~ /injected/) print head; head = $0; mod = 0; next }
-    head != "" && /Mod\/WhenBuilt\// { mod = 1 }
-    /When Built: .* failed/ && !/injected/ { print }
+    head != "" && $0 ~ ENVIRON["STACK"] { mod = 1 }
+    $0 ~ ENVIRON["OWN"] && !/injected/ { print }
     /^$/ { if (head != "" && mod && head !~ /injected/) print head; head = ""; mod = 0 }
     END { if (head != "" && mod && head !~ /injected/) print head }
   ' "$file"
 }
 
+# Points %AppData%/Mods/$1 at $2: replaces a link pointing elsewhere, leaves anything else alone.
+link_one() {
+  local at="$APPDATA/Mods/$1" to="$2"
+
+  if [ -L "$at" ]; then
+    [ "$(readlink "$at")" = "$to" ] && { echo "linked $1"; return; }
+    ln -sfn "$to" "$at"; echo "relinked $1 -> $to"
+  elif [ -e "$at" ]; then
+    echo "not a link, left alone: $at" >&2; return 1
+  else
+    ln -s "$to" "$at"; echo "linked $1 -> $to"
+  fi
+}
+
+# Links Mods/<ModId> to each mod's payload (or $1's to $2, a worktree's payload) and Mods/DevBridge
+# to the bridge.
+link() {
+  if [ -n "${1:-}" ]; then
+    need_mod "$1"
+    local to="${2:-$MODS/$1/mod}"
+    [ -f "$to/metadata.lua" ] || { echo "not a mod payload: $to" >&2; return 1; }
+    link_one "$(mod_field "$1" id)" "$(realpath "$to")"
+    return
+  fi
+
+  local folder status=0
+  for folder in $(mod_folders); do
+    link_one "$(mod_field "$folder" id)" "$MODS/$folder/mod" || status=1
+  done
+  link_one DevBridge "$BRIDGE" || status=1
+  return $status
+}
+
+# FAIL lines for each link of `link` that is missing or points elsewhere, and for a store copy of
+# a mod of the repo the running game's playset enables, which loads beside the link's payload.
+check_links() {
+  local folder id ids="" copies status=0
+
+  for folder in $(mod_folders); do
+    id="$(mod_field "$folder" id)"
+    ids+="[\"$id\"] = true, "
+    [ "$(readlink "$APPDATA/Mods/$id" || true)" = "$MODS/$folder/mod" ] \
+      || { echo "FAIL link: Mods/$id is not mods/$folder/mod (run: tools/game.sh link)"; status=1; }
+  done
+  copies="$(bun "$HERE/sm.ts" "local ids, t = { $ids }, {} for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do if e.is_enabled and e.provider ~= 'local' and ids[e.id] then t[#t + 1] = e.id .. ' (' .. e.provider .. ' ' .. e.provider_id .. ')' end end return table.concat(t, ', ')")" \
+    || { echo "FAIL link: the game's playset could not be read"; status=1; copies='""'; }
+  [ "$copies" = '""' ] \
+    || { echo "FAIL link: store copy enabled in the game, disable it: $copies"; status=1; }
+  [ "$(readlink "$APPDATA/Mods/DevBridge" || true)" = "$BRIDGE" ] \
+    || {
+      echo "FAIL link: Mods/DevBridge is not dev/DevBridge (run: tools/game.sh link)"
+      status=1
+    }
+  [ $status = 0 ] && echo "PASS links"
+  return $status
+}
+
 verify() {
   local status=0
 
-  (cd "$HERE/.." && mise check) || status=1
+  [ -z "${1:-}" ] || need_mod "$1"
+  (cd "$ROOT" && mise check ${1:+"$1"}) || status=1
   stop >/dev/null; start >/dev/null
   wait_bridge
+  check_links || status=1
   fixture
-  smoke || status=1
+  smoke "${1:-}" || status=1
   local errors; errors="$(mod_errors)"
 
   if [ -n "$errors" ]; then printf 'FAIL log\n%s\n' "$errors"; status=1; else echo "PASS log"; fi
@@ -241,17 +328,18 @@ case "${1:-}" in
   wait) wait_bridge "${2:-}" ;;
   load) load_save "${2:-}" ;;
   save) save_game "${2:-}" ;;
-  reload) reload ;;
+  reload) reload "${2:-}" ;;
   fixture) fixture ;;
-  smoke) smoke ;;
+  smoke) smoke "${2:-}" ;;
   watch) watch "$2" ;;
-  verify) verify ;;
+  verify) verify "${2:-}" ;;
+  link) link "${2:-}" "${3:-}" ;;
   errors) mod_errors ;;
   dismiss) dismiss ;;
   log) log "${2:-}" ;;
   shot) shot "${2:-}" "${3:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload|fixture|smoke|watch file.lua|verify|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
     exit 2
     ;;
 esac

@@ -1,5 +1,5 @@
 # Texts of the store images (preview and screenshots).
-# Edit the text after "=", then run: python3 art/store.py
+# Edit the text after "=", then run: python3 mods/when-built/art/store.py
 # " / " starts a new line. Lines starting with # are ignored.
 
 title = When Built
