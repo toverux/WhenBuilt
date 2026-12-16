@@ -56,8 +56,8 @@ if not state then
     s1 = Place("School", 150000, 570000),
     s2 = Place("School", 200000, 570000),
     e = Place("ElectronicsFactory", 250000, 520000),
-    d1 = Place("WhenBuiltDevDepot", 250000, 570000),
-    d2 = Place("WhenBuiltDevDepot", 300000, 570000),
+    d1 = Place("SmrDevDepot", 250000, 570000),
+    d2 = Place("SmrDevDepot", 300000, 570000),
     t1 = Place("StationSmall", 150000, 620000),
     t2 = Place("StationBig", 250000, 620000),
     p = Place("PassengerStation", 350000, 620000),
@@ -266,7 +266,7 @@ Expect(Mode(d2, "Concrete") == "stockpile", "Ctrl+click on Metals changed the ot
 
 Click(d1, fuel, false, nil, true)
 local all = true
-for _, res in ipairs(WhenBuiltDevDepot.storable_resources) do
+for _, res in ipairs(SmrDevDepot.storable_resources) do
   all = all and Mode(d1, res) == "stockpile"
 end
 Expect(all, "Shift+click on Fuel did not set every resource of the depot site to Stockpile")
@@ -274,12 +274,12 @@ Expect(Mode(d2, "Fuel") == "auto", "Shift+click reached the other depot site")
 
 Click(d1, metals, false, "X")
 all = true
-for _, res in ipairs(WhenBuiltDevDepot.storable_resources) do
+for _, res in ipairs(SmrDevDepot.storable_resources) do
   all = all and Mode(d1, res) == "remove"
 end
 Expect(all, "the gamepad's X did not set every resource of the depot site to Remove")
 Expect(
-  #Get(d1, "forbidden_resources") == #WhenBuiltDevDepot.storable_resources
+  #Get(d1, "forbidden_resources") == #SmrDevDepot.storable_resources
     and Get(d1, "storage_modes") == nil,
   "Remove on every resource did not list them all in forbidden_resources alone"
 )

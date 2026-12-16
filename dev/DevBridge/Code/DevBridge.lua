@@ -17,7 +17,7 @@ local function Format(value)
   end
 
   -- Objects (their class is their metatable) and class tables; a plain table holding a class key (a
-  -- When Built setting) is dumped like any other.
+  -- mod's setting) is dumped like any other.
   if value.class and (getmetatable(value) or g_Classes[value.class] == value) then
     return string.format("<%s %s>", value.class, tostring(rawget(value, "handle") or ""))
   end

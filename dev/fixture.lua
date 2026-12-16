@@ -1,9 +1,9 @@
 -- Starts the smoke fixture: a new game on a fixed landing site and seed, the way the release
 -- build's missing AgentNewGame (Lua/AgentPlayTest.lua, developer builds only) does, plus a dome for
 -- the spires When Built's smoke/defaults.lua places. Runs in a real-time thread; the result (true
--- or an error string) lands in the global WhenBuiltFixture, which tools/game.sh fixture polls.
+-- or an error string) lands in the global SmrFixture, which tools/game.sh fixture polls.
 
-rawset(_G, "WhenBuiltFixture", nil)
+rawset(_G, "SmrFixture", nil)
 local LATITUDE, LONGITUDE, SEED = 10, 20, 12345
 
 local function Start()
@@ -27,9 +27,9 @@ local function Start()
   g_CurrentMapParams.rocket_name, g_CurrentMapParams.rocket_name_base = GenerateRocketName(true)
   g_CurrentMapParams.Seed = SEED
 
-  table.change(config, "WhenBuiltFixture", { StartGameOnPause = true })
+  table.change(config, "SmrFixture", { StartGameOnPause = true })
   local ok, err = sprocall(GenerateCurrentRandomMap)
-  table.restore(config, "WhenBuiltFixture")
+  table.restore(config, "SmrFixture")
   if not ok then
     return "map generation failed: " .. tostring(err)
   end
@@ -59,7 +59,7 @@ end
 
 CreateRealTimeThread(function()
   local ok, result = sprocall(Start)
-  rawset(_G, "WhenBuiltFixture", ok and result or tostring(result))
+  rawset(_G, "SmrFixture", ok and result or tostring(result))
 end)
 
 return "starting"

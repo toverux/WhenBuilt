@@ -313,7 +313,7 @@ function refresh(mod: Mod, language: string): void {
   );
 }
 
-// The typography of .claude/skills/wb-translate/languages.md a script can check: the English's
+// The typography of .claude/skills/smr-translate/languages.md a script can check: the English's
 // tags kept, as many of each, and outside tags no banned character, straight quote, three dots or
 // dash; French puts U+00A0 before : ; ? ! and inside « ».
 function typography(mod: Mod, language: string, rows: Row[]): string[] {

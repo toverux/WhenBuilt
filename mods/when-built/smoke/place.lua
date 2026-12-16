@@ -170,7 +170,7 @@ local cases = {
   },
   -- Not Food, which another mod (FTF Light) refuses on every new universal depot.
   {
-    "WhenBuiltDevDepot",
+    "SmrDevDepot",
     {
       storage_modes = { Metals = "store", Concrete = "stockpile" },
       forbidden_resources = { "Polymers" },

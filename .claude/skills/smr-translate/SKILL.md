@@ -1,21 +1,25 @@
 ---
-name: wb-translate
-description: Translate the mod's `T` strings into every language table of `mods/when-built/mod/Localization/`.
+name: smr-translate
+description: Translate a mod's `T` strings into every language table of its `mods/<mod>/mod/Localization/`.
+argument-hint: <mod>
 disable-model-invocation: true
 ---
 
-# Translating the mod's strings
+# Translating a mod's strings
 
-Every change to a `T(594802000xxx, "English")` string reaches every language table of `mods/when-built/mod/Localization/` in the same change: a string added or reworded is translated, a string removed is removed.
+`<mod>` is the mod's folder under `mods/`, given as the argument; with none, stop and ask which, listing `bun tools/mods.ts`.
+Its id is the second column of `bun tools/mods.ts <mod>`.
+
+Every change to a `T(<block>xxx, "English")` string, `<block>` the `stringBlock` of `mods/<mod>/manifest.json`, reaches every language table of `mods/<mod>/mod/Localization/` in the same change: a string added or reworded is translated, a string removed is removed.
 `bun tools/strings.ts` owns the tables' shape; the translator fills only their Translation column.
 
 ## 1. The strings owed
 
 ```
-bun tools/strings.ts when-built <Language>
+bun tools/strings.ts <mod> <Language>
 ```
 
-Run it for each language already in `mods/when-built/mod/Localization/`, or for the one being added (a name the game ships under `Local/`: `French`, `Schinese`, ...).
+Run it for each language already in `mods/<mod>/mod/Localization/`, or for the one being added (a name the game ships under `Local/`: `French`, `Schinese`, ...).
 It adds new strings with an empty Translation, clears the translation of a string whose English changed, and drops removed ones.
 Every row with an empty Translation is owed.
 
@@ -30,15 +34,15 @@ The game's strings are one table per language, `ID,Text,Translation,...`: unpack
 
 One agent per language, default model, in parallel, the briefing in the prompt:
 
-- Where each string shows: an infopanel row's name, its rollover text, a hint line (`<left_click> Toggle`), a notification; how narrow a row name is.
+- Where each string shows, read from the mod's code: an infopanel row's name, its rollover text, a hint line (`<left_click> Toggle`), a notification, a log line; how narrow a row name is.
 - The `<...>` tags, verbatim, and what each shows (step 4's rule).
 - The table's voice and terms: the agent reads the whole table first.
 - The game's terms from step 2, and two sections of [`languages.md`](languages.md) pasted whole: Every language, and the language's own.
 - Idiomatic prose, never word-for-word English; the `humanizer` skill over the longer strings.
-- Write the owed rows only, through `bun tools/strings.ts when-built --set <Language> <file.json>`, the file holding `{"<id>": "<translation>"}`.
+- Write the owed rows only, through `bun tools/strings.ts <mod> --set <Language> <file.json>`, the file holding `{"<id>": "<translation>"}`.
 - Report: the choices worth a second look.
 
-Done when `bun tools/strings.ts --check when-built` passes: it checks each translation's tags and typography too, and a **Banned** line added to [`languages.md`](languages.md) goes into its `typography` check.
+Done when `bun tools/strings.ts --check <mod>` passes: it checks each translation's tags and typography too, and a **Banned** line added to [`languages.md`](languages.md) goes into its `typography` check.
 
 ## 4. Cross-review
 
@@ -51,6 +55,6 @@ Done when each moderator reports no open disagreement and step 3's checks still 
 
 ## 5. See it in the game
 
-For a new language, and wherever a translation is longer than its English in a row name or a hint line: switch the game to that language, reopen a configured site's panel, and look at `bash tools/game.sh shot <name> panel`.
-Switch from the bridge with `ModItemLocTable:new({ language = L, filename = "Mod/WhenBuilt/Localization/L.csv", mod = <WhenBuilt in ModsLoaded> }):TestModItem()`: it saves the language and reloads the tables live, outlasting `sm.ts`'s reply, so poll `GetLanguage()`.
+For a new language, and wherever a translation is longer than its English in a row name or a hint line: switch the game to that language, reopen the panel showing the string, and look at `bash tools/game.sh shot <name> panel`.
+Switch from the bridge with `ModItemLocTable:new({ language = L, filename = "Mod/<id>/Localization/L.csv", mod = <the mod in ModsLoaded> }):TestModItem()`: it saves the language and reloads the tables live, outlasting `sm.ts`'s reply, so poll `GetLanguage()`.
 Set the game back to English after: the same call with `English`, then `ApplyLanguageOption()`.

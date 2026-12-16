@@ -90,7 +90,7 @@ async function evaluate(code: string): Promise<{ ok: boolean; text: string }> {
       await Bun.sleep(100);
     }
     throw new Error(
-      `no reply within ${timeoutMs} ms (game not running, or DevBridge not enabled?)`,
+      `no reply within ${timeoutMs} ms (game not running, or SmrDevBridge not enabled?)`,
     );
   } finally {
     rmSync(request, { force: true });

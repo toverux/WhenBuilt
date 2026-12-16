@@ -1,11 +1,11 @@
--- Scene helpers for a check that runs game time (the wb-play skill), in the global WhenBuiltPlay.
+-- Scene helpers for a check that runs game time (the smr-play skill), in the global SmrPlay.
 -- Run once per game session, and again after a restart; a re-run keeps the objects it tracks.
--- Watch's lines start "WBPLAY " in the game log, which tools/game.sh watch streams.
+-- Watch's lines start "SMRPLAY " in the game log, which tools/game.sh watch streams.
 
-local P = rawget(_G, "WhenBuiltPlay") or { objects = {} }
-rawset(_G, "WhenBuiltPlay", P)
+local P = rawget(_G, "SmrPlay") or { objects = {} }
+rawset(_G, "SmrPlay", P)
 
-local TAG = "WBPLAY "
+local TAG = "SMRPLAY "
 
 local function Log(line)
   print(TAG .. line)
@@ -30,9 +30,9 @@ end
 -- (config.NoUserInteraction), and no disaster starts (the NoDisasters game rule). End undoes both
 -- before a save: a popup answered this way can leave the game unable to save.
 function P.Begin(speed)
-  table.change(config, "WhenBuiltPlay", { NoUserInteraction = true })
+  table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
-  table.change(Game.game_rules, "WhenBuiltPlay", { NoDisasters = true })
+  table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
 
   while Dialogs.PopupNotification do
     Dialogs.PopupNotification:Close()
@@ -42,8 +42,8 @@ function P.Begin(speed)
 end
 
 function P.End()
-  table.restore(config, "WhenBuiltPlay", true)
-  table.restore(Game.game_rules, "WhenBuiltPlay", true)
+  table.restore(config, "SmrPlay", true)
+  table.restore(Game.game_rules, "SmrPlay", true)
   SetGameSpeed("pause")
 end
 
@@ -173,4 +173,4 @@ function P.Clear()
   P.objects = {}
 end
 
-return "WhenBuiltPlay ready"
+return "SmrPlay ready"

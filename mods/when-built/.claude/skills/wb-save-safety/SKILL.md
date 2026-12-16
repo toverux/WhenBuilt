@@ -1,12 +1,12 @@
 ---
 name: wb-save-safety
-description: Run AGENTS.md's two save-safety loads in the game: a save written with the mod loaded without it, and a save from the previous release loaded in the new code. Use before calling done a change to what the mod writes into a save (a copy_params key, its value shape).
+description: Run the root AGENTS.md's two save-safety loads in the game: a save written with the mod loaded without it, and a save from the previous release loaded in the new code. Use before calling done a change to what the mod writes into a save (a copy_params key, its value shape).
 ---
 
 # Save-safety loads
 
-Both loads restart the game, so they take the game every session on this repo shares: with another session at work, ask the user first (AGENTS.md).
-Keep the scratch scripts in `/tmp`; placement traps are in [`docs/solutions/test-placements-from-the-bridge.md`](../../../docs/solutions/test-placements-from-the-bridge.md).
+Both loads restart the game, so they take the game every session on this repo shares: with another session at work, ask the user first (the root `AGENTS.md`).
+Keep the scratch scripts in `/tmp`; placement traps are in [`docs/solutions/test-placements-from-the-bridge.md`](../../../../../docs/solutions/test-placements-from-the-bridge.md).
 
 ## 1. Stage
 
@@ -17,9 +17,9 @@ Skip cases with an `after`: it acts on a built building.
 ## 2. The previous release's save
 
 1. `git worktree add /tmp/<dir> <previous release tag>`, and point the `Mods/WhenBuilt` link at its payload: `tools/game.sh link when-built /tmp/<dir>/<payload>`, the payload being `mod/` in a release made before the move to `mods/`, `mods/when-built/mod/` after.
-2. `game.sh stop`, `start`, `wait`, `fixture`; confirm `ModsLoaded` holds the release's code, then stage from the tag's `place.lua` cases and `game.sh save <name>`.
+2. `game.sh stop`, `start`, `wait`, `fixture`; confirm `ModsLoaded` holds the release's code, then stage from the tag's `place.lua` cases, placing `SmrDevDepot` where one names `WhenBuiltDevDepot` (the bridge's depot before its rename), and `game.sh save <name>`.
 3. Point the link back at the repo's payload (`tools/game.sh link`), restart, `game.sh load` the save.
-4. Load the play harness (`bun tools/sm.ts -f dev/play.lua`), call `WhenBuiltPlay.Begin("pause")`, complete the sites, then run `mods/when-built/smoke/check.lua` twice: it checks the buildings, then their copies. Done when both PASS and `game.sh errors` is empty.
+4. Load the play harness (`bun tools/sm.ts -f dev/play.lua`), call `SmrPlay.Begin("pause")`, complete the sites, then run `mods/when-built/smoke/check.lua` twice: it checks the buildings, then their copies. Done when both PASS and `game.sh errors` is empty.
 
 ## 3. A save loaded without the mod
 

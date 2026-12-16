@@ -101,7 +101,7 @@ await_marker() {
 }
 
 load_save() {
-  local save="${1:-Test}" marker="loaded-$(date +%s%N)"
+  local save="${1:-SmrTest}" marker="loaded-$(date +%s%N)"
 
   save="${save%.savegame.sav}.savegame.sav"
 
@@ -119,7 +119,7 @@ reload() {
 
 # Prints the save's file name.
 save_game() {
-  local name="${1:-PreconfigTest}" marker="saved-$(date +%s%N)"
+  local name="${1:-SmrTest}" marker="saved-$(date +%s%N)"
 
   bun "$HERE/sm.ts" "CreateRealTimeThread(function() local err, file = SaveGame(\"$name\", { savename = \"$name.savegame.sav\", silent = true }) print(\"[DevBridge] $marker\", tostring(err), tostring(file)) FlushLogFile() end)" >/dev/null
 
@@ -144,14 +144,14 @@ smoke() {
   folders="$(mods_for "${1:-}")"
 
   bun "$HERE/sm.ts" -f "$ROOT/dev/play.lua" >/dev/null
-  bun "$HERE/sm.ts" 'WhenBuiltPlay.Begin("pause") return true' >/dev/null
+  bun "$HERE/sm.ts" 'SmrPlay.Begin("pause") return true' >/dev/null
   for SMOKE_MOD in $folders; do
     # shellcheck source=/dev/null # each mod's own sequence
     out="$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
     printf '== %s\n%s\n' "$SMOKE_MOD" "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
     case "$out" in *FAIL*) failed+=" $SMOKE_MOD" ;; esac
   done
-  bun "$HERE/sm.ts" 'WhenBuiltPlay.End() return true' >/dev/null || failed+=" play"
+  bun "$HERE/sm.ts" 'SmrPlay.End() return true' >/dev/null || failed+=" play"
 
   [ -z "$failed" ] && return
   echo "FAIL smoke:$failed"
@@ -164,7 +164,7 @@ fixture() {
 
   for _ in $(seq 1 60); do
     sleep 3
-    result="$(bun "$HERE/sm.ts" 'return tostring(rawget(_G, "WhenBuiltFixture"))' \
+    result="$(bun "$HERE/sm.ts" 'return tostring(rawget(_G, "SmrFixture"))' \
       2>/dev/null || true)"
     case "$result" in
       '"true"') echo "fixture ready"; return 0 ;;
@@ -284,7 +284,7 @@ dismiss() {
     return n'
 }
 
-# Runs a Lua file that starts WhenBuiltPlay.Watch, then prints the watch's lines as the game logs
+# Runs a Lua file that starts SmrPlay.Watch, then prints the watch's lines as the game logs
 # them, until its end line.
 watch() {
   local file; file="$(newest_log)"
@@ -298,8 +298,8 @@ watch() {
 
   while IFS= read -r line <&3; do
     case "$line" in
-      "WBPLAY end"*) printf '%s\n' "${line#WBPLAY }"; break ;;
-      "WBPLAY "*) printf '%s\n' "${line#WBPLAY }" ;;
+      "SMRPLAY end"*) printf '%s\n' "${line#SMRPLAY }"; break ;;
+      "SMRPLAY "*) printf '%s\n' "${line#SMRPLAY }" ;;
     esac
   done
 }

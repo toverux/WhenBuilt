@@ -1,7 +1,8 @@
--- Uploads When Built to Steam Workshop and Paradox Mods through the game's own Mod Editor, for the
--- wb-release skill. Load it with `bun tools/sm.ts -f dev/release.lua`, then call WBRelease.* from
--- the bridge. Mods may not call the uploaders (ModEnvBlacklist); the Mod Editor's upload ops are
--- what its toolbar buttons run, and each still asks for confirmation in the editor window.
+-- Uploads a mod to Steam Workshop and Paradox Mods through the game's own Mod Editor, for the
+-- smr-release skill. Load it with `bun tools/sm.ts -f dev/release.lua`, then call SmrRelease.* from
+-- the bridge, open() first with the mod's id. Mods may not call the uploaders (ModEnvBlacklist);
+-- the Mod Editor's upload ops are what its toolbar buttons run, and each still asks for
+-- confirmation in the editor window.
 --
 -- The in-memory ModDef is adjusted before each upload, never the file:
 -- - tags: the uploaders send ModDef.tags, a set of ModManagerTag ids, where both stores expect a
@@ -10,35 +11,39 @@
 --   (as a link or as text); its sidebar shows the ModDef's external_links instead. Links become
 --   their text for Paradox.
 -- - image: Steam fits the preview into a square tile, Paradox Mods crops it to fill a 16:9 frame:
---   Steam gets preview-steam.jpg, Paradox the file's 16:9 preview.jpg
---   (mods/when-built/art/store.py makes both).
+--   Steam gets the payload's Images/preview-steam.jpg, Paradox its 16:9 Images/preview.jpg (a
+--   mod's art scripts make both).
 -- - screenshots: Steam gets copies named for the version, which the release copies to
---   %AppData%/WhenBuiltUpload/ first. The game's Steam uploader re-sends a screenshot in place when
+--   %AppData%/<ModId>Upload/ first. The game's Steam uploader re-sends a screenshot in place when
 --   Steam holds one of the same name, and Steam drops one whose file has not changed: a new name
 --   makes the uploader remove every old screenshot and add each one anew.
 -- - version: every save of the ModDef adds 1 to its version in memory, so the file's is restored.
 -- An upload that saves the ModDef (a first upload, a Paradox one) rewrites metadata.lua and
 -- items.lua from memory, in the game's own format.
 
-WBRelease = WBRelease or {}
-local R = WBRelease
+SmrRelease = SmrRelease or {}
+local R = SmrRelease
 
 local function Mod()
-  for _, mod in ipairs(ModsLoaded) do
-    if mod.id == "WhenBuilt" then
-      return mod
-    end
-  end
+  return table.find_value(ModsLoaded, "id", R.id)
 end
 
--- Opens the Mod Editor, which the upload ops need, and keeps the file's description, image,
--- screenshots and version.
+-- Opens the Mod Editor on the mod of this id, which the upload ops need, and keeps the file's
+-- description, screenshots and version.
 -- The editor takes up to a minute to open, past the bridge's reply timeout.
-function R.open()
+function R.open(id)
+  if id and id ~= R.id then
+    R.description, R.screenshots, R.version, R.editor = nil, nil, nil, nil
+  end
+
+  R.id = id or R.id
   local mod = Mod()
 
+  if not mod then
+    return "no loaded mod " .. tostring(R.id)
+  end
+
   R.description = R.description or mod.description
-  R.image = R.image or mod.image
   R.screenshots = R.screenshots or mod.screenshots
   R.version = R.version or mod.version
 
@@ -60,13 +65,17 @@ function R.open()
   return table.concat(mod.tags, ", ")
 end
 
--- Steam's screenshots: each file's copy in %AppData%/WhenBuiltUpload/, named for the version.
+local function UploadFolder()
+  return R.id .. "Upload/"
+end
+
+-- Steam's screenshots: each file's copy in %AppData%/<ModId>Upload/, named for the version.
 local function SteamScreenshots()
   local shots, missing = {}, {}
 
   for i, shot in ipairs(R.screenshots) do
     local name = shot.path:match("([^/]+)%.jpg$") .. "-" .. R.version .. ".jpg"
-    local path = "AppData/WhenBuiltUpload/" .. name
+    local path = "AppData/" .. UploadFolder() .. name
 
     shots[i] = ModScreenshot:new { path = path }
 
@@ -90,19 +99,21 @@ function R.upload(store)
 
   mod.version = R.version
 
+  local images = mod:GetModContentPath() .. "Images/"
+
   if store == "paradox" then
     mod.description = R.description:gsub("<h OpenUrl [^>]*>(.-)</h>", "%1")
-    mod.image = R.image
+    mod.image = images .. "preview.jpg"
     mod.screenshots = R.screenshots
   else
     local shots, missing = SteamScreenshots()
 
     if #missing > 0 then
-      return "copy to %AppData%/WhenBuiltUpload/ first: " .. table.concat(missing, ", ")
+      return "copy to %AppData%/" .. UploadFolder() .. " first: " .. table.concat(missing, ", ")
     end
 
     mod.description = R.description
-    mod.image = R.image:gsub("preview%.jpg$", "preview-steam.jpg")
+    mod.image = images .. "preview-steam.jpg"
     mod.screenshots = shots
   end
 
@@ -129,4 +140,4 @@ function R.state()
   }
 end
 
-return "WBRelease loaded"
+return "SmrRelease loaded"

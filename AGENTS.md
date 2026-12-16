@@ -24,11 +24,11 @@ Bars every change is held to, in a review as much as in the work:
 ## Repository structure
 
 - `mods/<mod>/`: one mod, its folder name the `<mod>` every tool takes. `manifest.json`: its string-id block (`stringBlock`, nine digits under the repo's `594802`). `mod/`: its payload, linked as `Mods/<ModId>` and uploaded; its `metadata.lua` gives the id and title the tools read, and lists its code files in load order. `smoke/`: its in-game test, `sequence.sh` the steps `game.sh smoke` runs. `checks/*.ts`: its own `mise check` checks. `art/`: the scripts behind every image in `mod/Images/`; read its `AGENTS.md` before changing one. `store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`. `README.md`.
-- `mods/when-built/`: When Built, its code files sharing the `WhenBuilt` table; the bare paths of the Glossary, Guidelines and strings rules start from this folder. `smoke/place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths. `health.lua`: fails on a disabled setting or a recorded failure.
-- `dev/DevBridge/`: dev-only mod running the Lua `tools/sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console), and the dev-only building templates smoke places (`DevDepot.lua`). Never publish it.
+- `mods/when-built/`: When Built, its code files sharing the `WhenBuilt` table; the bare paths of the Glossary, Guidelines and strings rules start from this folder. `smoke/place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths. `health.lua`: fails on a disabled setting or a recorded failure. `AGENTS.md`: its steps after a game update. `.claude/skills/`: `/wb-save-safety`.
+- `dev/DevBridge/`: dev-only mod `SmrDevBridge` running the Lua `tools/sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console), and the dev-only building templates smoke places (`DevDepot.lua`). Never publish it.
 - `dev/fixture.lua`: the new game `game.sh fixture` starts.
-- `dev/release.lua`: the bridge side of `/wb-release`, uploading through the game's Mod Editor.
-- `dev/play.lua`: the play harness (`WhenBuiltPlay`): game time with no popup pause or disaster, scene helpers, a watch streaming state changes to the log; `game.sh smoke` runs under it, and `/wb-play` drives it.
+- `dev/release.lua`: the bridge side of `/smr-release <mod>`, uploading through the game's Mod Editor.
+- `dev/play.lua`: the play harness (`SmrPlay`): game time with no popup pause or disaster, scene helpers, a watch streaming state changes to the log; `game.sh smoke` runs under it, and `/smr-play` drives it.
 - `art/`: `fpk.py` unpacks the game's `.fpk` packs; `unpack.sh` unpacks the fonts and UI icons the mods' art scripts read into `art/work/game/`.
 - `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts).
 - `docs/adr/`, `docs/solutions/`: decisions and learnings; search them before diagnosing or re-deciding. `docs/agents/cantrips-loop.md`: where the cantrips skills keep specs and tickets.
@@ -45,13 +45,13 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 
 - `mise check [mod]`: read-only, no game: the language tables and string ids (`tools/strings.ts`: an id of the repo's prefix outside the mod's block fails), Lua format and syntax, the store texts' copy in `mod/metadata.lua`, and each mod's `checks/*.ts`. When Built's: `buttons.ts` (fails on a game button action neither a `SETTINGS` toggle nor in `checks/buttons.txt`) and `pins.ts` (fails on a game rule the rows or Ctrl+click mirror that the game's source no longer holds; to see one fail, edit its rule in a copy of `ModTools/Src` under a fake `HOME`). `mise fix [mod]` copies the store texts and formats the Lua.
 - `bun tools/sm.ts '<lua>'` (or `-f file.lua`, `-` for stdin): evaluates Lua in the running game; statements need `return`. Exit 1 on a Lua error or no reply.
-- `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites), `reload <mod>` (re-runs its `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke [mod]` (each mod's `smoke/sequence.sh` under one play harness, its lines under its name), `verify [mod]` (`mise check`, cold restart, the links and no store copy of a repo mod enabled in the game (it loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe), fixture, smoke, a log free of every mod's errors), `link [mod [payload]]` (links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `watch file.lua` (runs a file starting `WhenBuiltPlay.Watch`, prints its lines until it ends: run it under Monitor), `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
+- `tools/game.sh`: `start`, `stop` (kills it), `restart`, `wait` (for the bridge), `load [save]`, `save [name]` (overwrites; both default to `SmrTest`), `reload <mod>` (re-runs its `mod/` in place, reopens the infopanel), `fixture` (new game, fixed seed, a dome: what smoke needs), `smoke [mod]` (each mod's `smoke/sequence.sh` under one play harness, its lines under its name), `verify [mod]` (`mise check`, cold restart, the links and no store copy of a repo mod enabled in the game (it loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe), fixture, smoke, a log free of every mod's errors), `link [mod [payload]]` (links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone), `errors`, `dismiss` (closes popups that pause the game), `log [regex]`, `watch file.lua` (runs a file starting `SmrPlay.Watch`, prints its lines until it ends: run it under Monitor), `shot [name] [panel]` (prints a JPEG's path; `panel` crops the infopanel).
 - `mise images:optimize`: every mod's PNGs, after an art script rewrites an image.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
 A commit message is a Conventional Commit, scoped by what it touches, scopeless when it spans several: `core` (View, hooks, guards, logging), `rows`, `settings`, `broadcast`, `notify`, `i18n`, `art`, `store`, `smoke`, `bridge`, `tools`, `agents` (agent files, skills, loop config). A README, ADR or solution change is a scopeless `docs:`.
-After a game update: `/wb-game-update`, which only the user can run: ask for it.
-A release (upload to the stores): `/wb-release`, which only the user can run.
+After a game update: `/smr-game-update`, which only the user can run: ask for it.
+A release (upload to the stores): `/smr-release <mod>`, which only the user can run.
 
 ## Glossary
 
@@ -85,7 +85,7 @@ The code:
 - Run mod code the game calls under `M.Guard`, and return the game's own result from every hook; a hook answering in the game's place (the site's range preview) falls back to it. The mod's log lines start `When Built:`.
 - A class method wrapper survives both load orders: at startup mods run before classes are built (the built class is a new table; combined methods like `Init` are its own), a reload after. Wrap once; reach mutable hooks through the class global. A wrapper a reload adds, or a renamed `Hook` (its name is the wrap-once key), reaches subclasses only after a restart.
 - Never use `CurrentModPath`: it breaks on Steam and Paradox installs.
-- The sandbox (`ModEnvBlacklist`, `CommonLua/Modding/Mod.lua`) has no `io`, `load`, `dofile`, sockets or async file I/O; the bridge runs in it too. It reads a file the shell drops in `%AppData%` at `AppData/...`; `UIL.MeasureImage` caches a hit, so it cannot tell a file was deleted. Assigning a game global, `rawset` included, leaves it in place: no case can fake a renamed one, though a class field can be (`rawset` it to nil, then a metatable whose `__index` raises on it). The game's `#nil` is 0, not an error.
+- The sandbox (`ModEnvBlacklist`, `CommonLua/Modding/Mod.lua`) has no `io`, `load`, `dofile`, sockets or async file I/O; the bridge runs in it too. It reads a file the shell drops in `%AppData%` at `AppData/...`; `UIL.MeasureImage` caches a hit, so it cannot tell a file was deleted. Assigning a game global, `rawset` included, leaves it in place: no case can fake a renamed one, though a class field can be (`rawset` it to nil, then a metatable whose `__index` raises on it). The game's `#nil` is 0, not an error. `assert` is only a statement: `local x = assert(...)` fails to compile ("unexpected symbol"), so check with `if not x then`.
 - Indent with 2 spaces, lines within 100 columns (`.editorconfig`): StyLua lays out the Lua code, comments and the other languages are wrapped by hand. A `T` call's string stays whole on one line: `tools/strings.ts` reads it.
 
 The strings:
@@ -95,7 +95,7 @@ The strings:
 - Read game text from the game where it is data: a section class's `Title` or `RolloverText`, the class's text getter run on the View. Text the game builds inline is `T(id)`, the game's id with no English, and a short comment naming it: the game shows its own wording by id, in the player's language. `WithTags(text, view)` (`Rows.lua`) fills a game text's tags from the View, as the building's getters and fields would; `T{id, tag = value}` or WithTags' params are only for a tag the mod computes.
 - A mod string is `T(id, "English")`, taking the next id of the mod's block after the highest in its `mod/Code/` (When Built: `594802000xxx`), and only for what the game has no words for: the mod's own concepts (When Built, Notify, Ctrl+click on sites, its failures). It says what the mod does and leaves every game mechanic to the game's text.
 - English is simple, fluent, active, in the game's words for its concepts: a row name or button title in Title Case, a hint line an imperative after its click tag (`<left_click> Toggle`). No semicolons. A thing keeps one name everywhere; a description stays true at every value. A number joins its unit with U+00A0.
-- A `T` string added, reworded or removed reaches every table of the mod's `mod/Localization/` in the same change, through `/wb-translate`, which only the user can run: ask for it.
+- A `T` string added, reworded or removed reaches every table of the mod's `mod/Localization/` in the same change, through `/smr-translate <mod>`, which only the user can run: ask for it.
 
 ## Save safety
 
@@ -103,7 +103,7 @@ What the mod writes into a save stays harmless without the mod and readable by e
 
 - Without the mod, a save loads after the game's missing-mod warning; sites complete with what the game copies itself (When Built's README, "Removing the mod"), and the mod's keys drop.
 - A `copy_params` key keeps its name and value shape across releases; a release reads every shape an earlier one wrote.
-- A change to what the mod writes is done when the game has shown a save written with the mod loading without it, and one from the previous release loading in the new code: `/wb-save-safety`.
+- A change to what the mod writes is done when the game has shown a save written with the mod loading without it, and one from the previous release loading in the new code: When Built's `/wb-save-safety`.
 
 ## Boundaries
 

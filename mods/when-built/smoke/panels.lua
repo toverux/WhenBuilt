@@ -214,7 +214,7 @@ end
 -- A universal depot site has a row per resource it stores, with the game's storage mode icon, and a
 -- Space Elevator site, whose built panel has no storage section, none.
 local DEPOT_RESOURCES = { "Metals", "Concrete", "Polymers", "Fuel" }
-for _, id in ipairs { "WhenBuiltDevDepot", "SpaceElevator" } do
+for _, id in ipairs { "SmrDevDepot", "SpaceElevator" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
   local window = XWindow:new({}, terminal.desktop)
 
@@ -225,7 +225,7 @@ for _, id in ipairs { "WhenBuiltDevDepot", "SpaceElevator" } do
   if id == "SpaceElevator" and next(rows) then
     failures[#failures + 1] = "SpaceElevator: a site has resource rows"
   end
-  for _, res in ipairs(id == "WhenBuiltDevDepot" and DEPOT_RESOURCES or empty_table) do
+  for _, res in ipairs(id == "SmrDevDepot" and DEPOT_RESOURCES or empty_table) do
     local image = rows[res] and rows[res].idIcon:GetImage()
 
     if image ~= "UI/IconsRemaster/Sections/auto_store.tga" then
