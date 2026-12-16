@@ -1,18 +1,60 @@
 # When Built
 
+When Built (id `WhenBuilt`): set a construction site's building settings (priority, shifts, ranges, ...) before it is built; optionally notify when it completes.
+Its "When Built" section in the site's infopanel edits `site.copy_params`, which the game applies on completion (`ConstructionSite:Complete`); ADR 0003 says why.
+Bare paths in this file start from `mods/when-built/`.
+
+## Glossary
+
+- **Site**: a construction site; its settings live in `site.copy_params`.
+- **Setting**: a `SETTINGS` entry (`mod/Code/Settings.lua`): a building field, the buildings that have it, its row, how it reaches the building.
+- **View**: the read-only stand-in for the future building every panel value is read through: site settings, then template, then class, with modifiers.
+- **Broadcast**: Ctrl+click, setting a value on every site of the same building.
+
+## Structure
+
+- `mod/Code/`: its code files, sharing the `WhenBuilt` table. `Core.lua`: the View, `Validate` and the settings' plumbing. `Settings.lua`: `SETTINGS`. `Rows.lua`: the row builders. `Hooks.lua`: the "When Built" section and the hooks into the game.
+- `smoke/`: `place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths. `health.lua`: fails on a disabled setting or a recorded failure.
+- `checks/`: `buttons.ts` fails on a game button action neither a `SETTINGS` toggle nor in `buttons.txt`. `pins.ts` fails on a game rule the rows or Ctrl+click mirror that the game's source no longer holds; to see one fail, edit its rule in a copy of `ModTools/Src` under a fake `HOME`.
+- `.claude/skills/`: `/wb-save-safety`.
+
+## Commits
+
+Areas, scoped `when-built/<area>`: `core` (View, hooks, `Validate`), `rows`, `settings`, `broadcast`, `notify`, `i18n`, `art`, `store`, `smoke`, `agents` (this file, its skills).
+
+## Code
+
+- The UI/UX goal, here: the When Built section's rows look, hint and broadcast as the building's own do.
+- A new setting is a `SETTINGS` entry, its row (`Rows.lua`) and a `smoke/place.lua` case.
+- Reuse before copying (the root `AGENTS.md`) runs the building's getters and class methods on the View; an `Init`/`GameInit` value out of reach is a `SETTINGS` `initial`.
+- Check a rule also against settings sharing its fields, and a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it.
+- A game update renaming what a setting uses is expected: `Validate` disables that setting with one log line. Name every method an entry calls on the building in its `get`, `set`, `toggle`, `shows` or `needs`, and a game global it reads in its `check`, so validation sees it: only the globals its rows reach for the class it matches, none the whole mod reads (`Resources`).
+- A row shows the game's own text wherever the building's control has some: its title, rollover, status line, empty-slot text, tags filled from the View. `WithTags(text, view)` (`Rows.lua`) fills a game text's tags from the View, as the building's getters and fields would; its params are only for a tag the mod computes.
+- The mod's own concepts, its `T(id, "English")` strings, ids `594802000xxx`: When Built, Notify, Ctrl+click on sites, its failures.
+
+## Save safety
+
+- It writes `site.copy_params` keys.
+- Without the mod, sites complete with what the game copies itself (`README.md`, "Removing the mod").
+- `/wb-save-safety` runs the two loads.
+
+## Decisions
+
+`docs/adr/` at the repo's root: 0003, settings ride in the site's `copy_params`, intents replay after `GameInit` (superseding 0001); 0002, the mod draws its own rows and reads the game's texts through the View.
+
 ## After a game update
 
 `/smr-game-update` runs these steps after its generic ones, against the update's diff in `~/Documents/Dev/smr-source`.
 Report each item as unchanged, updated, or broken with what broke.
 
 1. **The diff, against what the mod relies on.** Each changed file that `mods/when-built/` names a class, method, field, preset or text id of is checked against the mod code it reaches:
-   - **Hooks** (`mod/Code/Hooks.lua`): each wrapped method keeps its signature and its return, and the game code each hook's comment cites still behaves as the comment says: `ConstructionSite:Complete` still applies `copy_params` (ADR 0001), `BaseBuilding:GetCopyParams` still gathers them.
+   - **Hooks** (`mod/Code/Hooks.lua`): each wrapped method keeps its signature and its return, and the game code each hook's comment cites still behaves as the comment says: `ConstructionSite:Complete` still applies `copy_params` (ADR 0003), `BaseBuilding:GetCopyParams` still gathers them.
    - **Settings** (`mod/Code/Settings.lua`): `Validate` catches a renamed name, never a changed meaning. A field, getter or setter a setting names that changed its values or its effects, an `initial` whose `Init` or `GameInit` changed, a law or DLC that now moves its value.
    - **Rows** (`mod/Code/Rows.lua`): each section of `Lua/XDef/` a row mirrors keeps the title, rollover, conditions and looks the row reads or copies.
    - **New in the game**: a building class, an infopanel section or a setting worth a row of its own goes to the roadmap through `/ca-roadmap`; a new DLC is checked like a law, against every setting whose value it moves.
 
    A change that breaks the mod is fixed in this run; a copied rule the fix touches gets its pin in `checks/pins.ts`.
-2. **Looks.** With a site selected, `tools/game.sh shot update panel` beside the panel of `mod/Images/screenshot-1.jpg`: when the interface restyled, rebuild the images as `art/AGENTS.md` says.
+2. **Looks.** With a site selected, the repo's `tools/game.sh shot update panel` beside the panel of `mod/Images/screenshot-1.jpg`: when the interface restyled, rebuild the images as `art/AGENTS.md` says.
 3. **What the update puts within reach.** The mod copies a game rule only while it is out of reach (the root `AGENTS.md`, "Reuse before copying"); an update can bring one within reach. Go over every copy against the diff:
    - each pin of `checks/pins.ts`, which names its copy in the mod;
    - each `SETTINGS` `initial`, and each `apply`, `gather` or `check` that repeats game code;

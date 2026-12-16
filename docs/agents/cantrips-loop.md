@@ -33,6 +33,8 @@ An annotation appends without touching what is already there and stays time-orde
 ## Roadmap
 
 Read and write this repo's roadmap through `/ca-roadmap`.
+An item about one mod carries its `mod: <folder>` label, and each mod's label is on the `Labels:` line; an item about the shared tooling carries none.
 
 - Backend: `GitHub issues`
 - Tracker: `toverux/WhenBuilt`
+- Labels: `mod: when-built`
