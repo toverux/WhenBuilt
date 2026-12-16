@@ -194,34 +194,168 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   DoneObject(site)
 end
 
+-- The resource rows of a When Built section, by resource.
+local function ResourceRowsOf(window)
+  local rows = {}
+
+  for _, win in ipairs(window) do
+    local title = IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle())
+
+    for res, def in pairs(Resources) do
+      if title and title == TGetID(def.display_name) then
+        rows[res] = win
+      end
+    end
+  end
+
+  return rows
+end
+
 -- A universal depot site has a row per resource it stores, with the game's storage mode icon, and a
 -- Space Elevator site, whose built panel has no storage section, none.
 local DEPOT_RESOURCES = { "Metals", "Concrete", "Polymers", "Fuel" }
 for _, id in ipairs { "WhenBuiltDevDepot", "SpaceElevator" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
-  local window, rows = XWindow:new({}, terminal.desktop), {}
+  local window = XWindow:new({}, terminal.desktop)
+
   sectionConstructionSite.WhenBuiltAddSections(window, site)
 
-  for _, win in ipairs(window) do
-    local title = IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle())
-    for res, def in pairs(Resources) do
-      if title and title == TGetID(def.display_name) then
-        rows[res] = win.idIcon:GetImage()
-      end
-    end
-  end
+  local rows = ResourceRowsOf(window)
 
   if id == "SpaceElevator" and next(rows) then
     failures[#failures + 1] = "SpaceElevator: a site has resource rows"
   end
   for _, res in ipairs(id == "WhenBuiltDevDepot" and DEPOT_RESOURCES or empty_table) do
-    if rows[res] ~= "UI/IconsRemaster/Sections/auto_store.tga" then
-      failures[#failures + 1] = id .. ": the " .. res .. " row is " .. tostring(rows[res])
+    local image = rows[res] and rows[res].idIcon:GetImage()
+
+    if image ~= "UI/IconsRemaster/Sections/auto_store.tga" then
+      failures[#failures + 1] = id .. ": the " .. res .. " row is " .. tostring(image)
     end
   end
 
   window:delete()
   DoneObject(site)
+end
+
+-- A train station site has a row per resource with the station's icons and hints, which offer no
+-- Shift+click nor the gamepad's X, its groups opening one at a time.
+do
+  local site = PlaceConstructionSite(UICity, "StationSmall", point(150000, 470000), 0)
+
+  WhenBuilt.Params(site).transport_states = { Metals = "stockpile", Polymers = "disabled" }
+
+  SetLastExpandedResourceGroup(false) -- The first group opens.
+
+  local window = XWindow:new({}, terminal.desktop)
+
+  sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+  local rows = ResourceRowsOf(window)
+
+  local ICONS = {
+    Metals = "UI/IconsRemaster/Sections/stockpile.png",
+    Concrete = "UI/IconsRemaster/Sections/resource_accept.png",
+    Polymers = "UI/IconsRemaster/Sections/resource_no_accept.png",
+  }
+
+  for res, icon in sorted_pairs(ICONS) do
+    local image = rows[res] and rows[res].idIcon:GetImage()
+
+    if image ~= icon then
+      failures[#failures + 1] = "StationSmall: the " .. res .. " row is " .. tostring(image)
+    end
+  end
+
+  local metals = rows.Metals
+  local hint = metals and TTranslate(metals:GetRolloverHint(), site) or ""
+  local gamepad = metals and TTranslate(metals:GetRolloverHintGamepad(), site) or ""
+
+  if hint:find("Shift", 1, true) or gamepad:find("ButtonX", 1, true) or not hint:find("Ctrl") then
+    failures[#failures + 1] = "StationSmall: the Metals row's hints are "
+      .. hint
+      .. " / "
+      .. gamepad
+  end
+
+  -- Metals is a Basic Resource, Polymers an Advanced one.
+  local function Open()
+    return rows.Metals:GetVisible(), rows.Polymers:GetVisible()
+  end
+
+  local header
+
+  for _, win in ipairs(window) do
+    local title = IsKindOf(win, "InfopanelActiveSection") and win:GetTitle()
+
+    if title and TGetID(title) == TGetID(Resources.AdvancedResources.display_name) then
+      header = win
+    end
+  end
+
+  local basic_first, advanced_first = Open()
+  local basic_opened, advanced_opened, advanced_closed
+
+  if header then
+    header:OnActivate(site)
+    basic_opened, advanced_opened = Open()
+    header:OnActivate(site)
+    _, advanced_closed = Open()
+  end
+
+  if
+    not (basic_first and not advanced_first)
+    or basic_opened
+    or not advanced_opened
+    or advanced_closed
+  then
+    failures[#failures + 1] = "StationSmall: the resource groups do not open one at a time"
+  end
+
+  window:delete()
+  DoneObject(site)
+end
+
+-- A passenger station site has no resource rows, and neither has a line joining a built freight
+-- station, which takes the station's own.
+do
+  local q, r = WorldToHex(point(450000, 570000))
+  local first =
+    FreightStation:PlaceConstructionSite(UICity, "FreightStation", point(HexToWorld(q, r)), 0, {})
+
+  first.merge_leader:Complete(true)
+
+  local station = first.merge_leader.merge_parent
+
+  local line = FreightStation:PlaceConstructionSite(
+    UICity,
+    "FreightStation",
+    point(HexToWorld(q, r + 2)),
+    0,
+    {}
+  )
+  local passenger = PlaceConstructionSite(UICity, "PassengerStation", point(150000, 470000), 0)
+
+  for name, site in sorted_pairs { ["joining line"] = line, PassengerStation = passenger } do
+    local window = XWindow:new({}, terminal.desktop)
+    sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+    if next(ResourceRowsOf(window)) then
+      failures[#failures + 1] = name .. ": a site has resource rows"
+    end
+    if name == "joining line" and not WhenBuilt.JoinsBuilt(line) then
+      failures[#failures + 1] = "joining line: does not join the built freight station"
+    end
+
+    window:delete()
+  end
+
+  local leader = line.merge_leader
+
+  leader:ReturnResources()
+  DoneObject(line)
+  DoneObject(leader)
+  DoneObject(passenger)
+  DoneObject(station)
 end
 
 -- A copy carries the copied building's range: the construction cursor previews it, and the

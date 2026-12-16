@@ -77,8 +77,8 @@ local function Template(site)
   return not IsKindOfClasses(site, M.OWN_COMPLETE) and BuildingTemplates[site.building_class]
 end
 
-local function BuildingClass(site, template)
-  local class = template.template_class ~= "" and template.template_class or site.building_class
+local function BuildingClass(id, template)
+  local class = template.template_class ~= "" and template.template_class or id
   return g_Classes[class]
 end
 
@@ -147,6 +147,25 @@ local function Get(site, key, default)
   return value
 end
 
+-- The sites in a label (a SETTINGS broadcast), or of every building of a class ({ class = name }):
+-- a site joins its template's label, whatever labels the built class adds.
+local function LabelSites(site, label)
+  local suffix = g_ConstructionSiteLabelSuffix
+
+  if type(label) == "string" then
+    return site.city.labels[label .. suffix] or empty_table
+  end
+
+  local sites = {}
+  for id, template in sorted_pairs(BuildingTemplates) do
+    if IsKindOf(BuildingClass(id, template), label.class) then
+      table.iappend(sites, site.city.labels[id .. suffix] or empty_table)
+    end
+  end
+
+  return sites
+end
+
 -- Ctrl+click, as on the game's own buttons: edit(site) runs on the clicked site and, under
 -- broadcast, on every other site of the building, as the game runs a setter on each.
 -- BroadcastAction keeps to the site's own building (other templates can share its label); a label
@@ -177,8 +196,7 @@ local function Broadcast(site, broadcast, edit, label)
     return BroadcastAction(site, Other)
   end
 
-  local sites = site.city.labels[label .. g_ConstructionSiteLabelSuffix]
-  for _, other in ipairs(sites or empty_table) do
+  for _, other in ipairs(LabelSites(site, label)) do
     Other(other)
   end
 end
@@ -295,7 +313,7 @@ end
 -- Returns view, class; nil for sites of anything but a building.
 local function View(site)
   local template = Template(site)
-  local class = template and BuildingClass(site, template)
+  local class = template and BuildingClass(site.building_class, template)
   if not class then
     return
   end
@@ -572,7 +590,11 @@ local function Broken(setting)
 
   -- A renamed label would leave Ctrl+click reaching no other site, silently.
   local label = setting.broadcast
-  if label then
+  if type(label) == "table" and not g_Classes[label.class] then
+    return "no class " .. label.class
+  end
+
+  if type(label) == "string" then
     local found
     for _, template in pairs(BuildingTemplates) do
       found = found or table.find(template.custom_labels or empty_table, label)

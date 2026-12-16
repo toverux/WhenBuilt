@@ -15,7 +15,8 @@
 --   overridden overridden(view): a law decides in the value's place; the row shows no hints, as
 --             the game's does, and a click still sets the value.
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
---             the building's own); false where the game's control does not broadcast.
+--             the building's own); { class = name }: the sites of every building of that class;
+--             false where the game's control does not broadcast.
 --   needs     other methods of the building its functions call, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
 --             requests a site lacks; the View answers each with its fn, and Validate checks the
@@ -81,6 +82,15 @@ local function Settings()
     return view.life_support
   end -- sectionDome's condition (ipBuilding).
 
+  -- A check's reason for the first of the game globals a setting's code reads that is missing.
+  local function MissingGlobal(names)
+    for _, name in ipairs(names) do
+      if rawget(_G, name) == nil then
+        return "no " .. name
+      end
+    end
+  end
+
   -- The universal depot's copy keys: storage_modes holds Store and Stockpile, forbidden_resources
   -- lists the removed resources, Auto is in neither. A copy of a depot whose resource had no
   -- request when set to Remove carries it in storage_modes (StorageDepot:SetResStorageMode).
@@ -98,6 +108,43 @@ local function Settings()
 
     local modes = view.storage_modes
     return modes and modes[res] or "auto"
+  end
+
+  -- A station's transport states, Balance absent: the game's own keys are transport_policy, which
+  -- holds Stockpile alone, and its requests, which a site lacks.
+  local STATION_STATES = { stockpile = true, disabled = true }
+
+  -- The resources a station lists: Station:Init's resource groups, expanded as
+  -- MultiResourceDepotBase:CreateResourceRequests does.
+  local function StationResources(view, class)
+    local groups = view.active_resource_groups or view.storable_resource_groups
+    local station = setmetatable({
+      active_resource_groups = next(groups or empty_table) and table.copy(groups)
+        or table.copy(TransportableResourceIds),
+    }, { __index = view })
+
+    if IsGameRuleActive("NoTerraforming") then
+      table.remove_entry(station.active_resource_groups, "Seeds")
+      station.active_resource_groups.Seeds = nil
+    end
+
+    return class.ExpandStorableResources(station)
+  end
+
+  local function StationState(view, res)
+    local states = view.transport_states
+
+    return states and states[res] or "balance"
+  end
+
+  -- Every request a station creates wants its desired_amount, which SetDesiredAmount clamps to what
+  -- the station stores of any one resource.
+  local function StationDesired(view, res)
+    local station = setmetatable({
+      storable_resources = StationResources(view, g_Classes[view.class]),
+    }, { __index = view })
+
+    return Clamp(view.desired_amount, 0, station:GetMaxStorageForAnyOneResource())
   end
 
   return {
@@ -657,7 +704,7 @@ local function Settings()
         "SetStorableResources",
       },
       check = function()
-        return type(rawget(_G, "GroupResourcesForIP")) ~= "function" and "no GroupResourcesForIP"
+        return MissingGlobal { "GroupResourcesForIP", "GroupResourceIds" }
       end,
       valid = function(value)
         -- A depot with no modes set copies as false (StorageDepot:GatherCopyParams).
@@ -696,6 +743,69 @@ local function Settings()
 
         params.storage_modes = next(modes) and modes or nil
         params.forbidden_resources = forbidden
+      end,
+    },
+    -- { [res] = "stockpile" or "disabled" }: a key of the mod's own, as the game's getters run on
+    -- the View read transport_policy and storage_modes. Ctrl+click reaches every station site, as
+    -- Station:SetAcceptResourceState reaches every Station.
+    {
+      key = "transport_states",
+      class = "Station",
+      row = M.ResourceRows,
+      broadcast = { class = "Station" },
+      gather = false,
+      when = function(view)
+        return view.show_depot_details
+      end,
+      needs = {
+        "GetResAcceptIcon",
+        "ResourceRolloverText",
+        "SetAcceptResourceState",
+        "ExpandStorableResources",
+        "GetMaxStorageForAnyOneResource",
+      },
+      check = function()
+        return MissingGlobal {
+          "GroupResourcesForIP",
+          "GroupResourceIds",
+          "SetLastExpandedResourceGroup",
+          "IsGameRuleActive",
+          "TransportableResourceIds",
+        } or not g_Classes.sectionStorageRow and "no sectionStorageRow"
+      end,
+      valid = function(value)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        for res, state in pairs(value) do
+          if type(res) ~= "string" or not STATION_STATES[state] then
+            return false
+          end
+        end
+
+        return true
+      end,
+      answers = { GetTransportState = StationState, GetResDesiredAmount = StationDesired },
+      resources = StationResources,
+      modes = { "balance", "stockpile", "disabled" }, -- Station.lua's transport_states.
+      mode = "GetTransportState",
+      write = function(params, view, resources, mode)
+        local states = table.copy(view.transport_states or empty_table)
+
+        for _, res in ipairs(resources) do
+          states[res] = mode ~= "balance" and mode or nil
+        end
+
+        params.transport_states = next(states) and states or nil
+      end,
+      -- A resource locked when the station completes has no request yet, which the setter needs.
+      apply = function(bld, value)
+        for res, state in sorted_pairs(value) do
+          if (bld.demand or empty_table)[res] and (bld.supply or empty_table)[res] then
+            bld:SetAcceptResourceState(res, state)
+          end
+        end
       end,
     },
   }

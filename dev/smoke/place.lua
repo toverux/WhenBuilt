@@ -13,6 +13,30 @@ for _, id in ipairs { AI, AUTOMATION, AMPLIFY } do
   UIColony:UnlockUpgrade(id)
 end
 
+-- A station's transport states, and what the station holds of them; a copy keeps none of them.
+local STATES = { Metals = "stockpile", Concrete = "disabled" }
+local TRANSPORTED = {
+  ["transport_policy.Metals"] = "stockpile",
+  ["GetTransportState(Metals)"] = "stockpile",
+  ["GetTransportState(Concrete)"] = "disabled",
+  ["GetTransportState(Polymers)"] = "balance",
+}
+local BALANCED = {
+  ["transport_policy.Metals"] = "nil",
+  ["GetTransportState(Metals)"] = "balance",
+  ["GetTransportState(Concrete)"] = "balance",
+}
+
+local function With(expect, more)
+  local merged = table.copy(expect)
+
+  for path, want in pairs(more) do
+    merged[path] = want
+  end
+
+  return merged
+end
+
 local cases = {
   {
     "MachinePartsFactory",
@@ -98,7 +122,19 @@ local cases = {
   { "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
   { "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
   { "Elevator", { user_include_in_lrt = false }, { user_include_in_lrt = false } },
-  { "FreightStation", { ui_working = false, notify = true }, { ui_working = false }, lines = 3 },
+  {
+    "StationSmall",
+    { transport_states = STATES },
+    TRANSPORTED,
+    copy = BALANCED,
+  },
+  {
+    "FreightStation",
+    { ui_working = false, notify = true, transport_states = STATES },
+    With(TRANSPORTED, { ui_working = false, ["parts.2.class"] = "FreightStationPart" }),
+    lines = 3,
+    copy = With(BALANCED, { ui_working = false }),
+  },
   {
     "MechanizedDepotConcrete",
     { storage_mode = "stockpile" },

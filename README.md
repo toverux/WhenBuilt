@@ -27,7 +27,7 @@ A Surviving Mars: Relaunched mod. Select a construction site and set what the bu
 
 Select a construction site. Its panel gets a When Built section with the same rows the finished building's panel has. Change them like you would on the building. Rows you leave alone keep the game's defaults.
 
-Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, and a dome's policies on every dome site.
+Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, a dome's policies on every dome site, and a station's resource storage mode on every train and freight station site.
 
 Turn on Notify When Built to get a notification when the site completes. Click it to jump to the building.
 
@@ -44,6 +44,7 @@ A site placed with the game's Copy button starts with the copied building's sett
 - Farms: crops. Food processing plants: recipes.
 - Triboelectric scrubbers, subsurface heaters and other ranged buildings: range. Drone hubs: work radius.
 - Storage and elevators: shuttle access. Mechanized depots: storage mode. Universal depots that are built from a site, such as Red Horizon's Large Universal Depot: each resource's storage mode.
+- Train and freight stations: each resource's storage mode.
 - Hotels: tourists only. Shuttle hubs: transport mode. Stirling generators: open or closed.
 - Buildings with upgrades: queued upgrades, whose construction starts when the building completes.
 - Freight stations: lines built side by side share one set of settings, which goes to the station they become.
@@ -52,7 +53,6 @@ A site placed with the game's Copy button starts with the copied building's sett
 
 - Dome traits filter.
 - Pasture and vegetation harvest choices.
-- Station transport policy.
 - Trade pad orders.
 - Cable and pipe switch state.
 - Mechanized depot shuttle access: the game stores it on an object the depot creates later.

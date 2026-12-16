@@ -4,6 +4,8 @@
 -- building as the mod reads it) plus the fields rows read. Each site completes with the table the
 -- mod creates on a first click, with nothing set: untouched rows must change nothing, also through
 -- the game's own ApplyCopyParams. Spires go inside the first dome (their GameInit needs it).
+-- A setting's per-resource getters (answers) are compared on every resource the building has a
+-- request for, which a station's desired amount, read from them, proves too.
 
 local M = WhenBuilt
 
@@ -35,6 +37,12 @@ local function Copy(value)
   return type(value) == "table" and table.copy(value) or value
 end
 
+-- FTF Light, loaded in the test game, refuses Food on every new universal depot and station.
+local function Refused(bld, res)
+  return res == "Food"
+    and IsKindOfClasses(bld, "UniversalStorageDepotBase", "MultiResourceDepotBase")
+end
+
 local pending = rawget(_G, "WhenBuiltDefaults")
 if not pending then
   pending = {}
@@ -60,8 +68,21 @@ if not pending then
         expected[field] = Copy(view[field])
       end
 
+      local answers = {}
+
+      for _, setting in ipairs(Checked(class)) do
+        if setting.answers and M.Matches(setting, view, class) then
+          for _, res in ipairs(setting.resources(view, class)) do
+            for getter in sorted_pairs(setting.answers) do
+              answers[#answers + 1] = { getter, res, view[getter](view, res) }
+            end
+          end
+        end
+      end
+
       local bld = site:Complete(true)
-      pending[#pending + 1] = { id = id, handle = bld.handle, expected = expected }
+      pending[#pending + 1] =
+        { id = id, handle = bld.handle, expected = expected, answers = answers }
     end
   end
 
@@ -98,6 +119,19 @@ for _, case in ipairs(pending) do
     local got = setting and M.Observed(bld, setting) or bld[key]
     if got ~= nil and not Same(want, got) then
       bad[#bad + 1] = string.format("%s=%s (view %s)", key, Show(got), Show(want))
+    end
+  end
+
+  for _, answer in ipairs(case.answers) do
+    local getter, res, want = table.unpack(answer)
+
+    if (bld.demand or empty_table)[res] and not Refused(bld, res) then
+      local got = bld[getter](bld, res)
+
+      if got ~= want then
+        bad[#bad + 1] =
+          string.format("%s(%s)=%s (view %s)", getter, res, tostring(got), tostring(want))
+      end
     end
   end
 

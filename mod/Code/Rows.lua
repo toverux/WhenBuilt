@@ -366,18 +366,27 @@ local function StorageModeRow(window, site, view, class, setting)
 end
 
 -- As the building's resource row (sectionStorageRow), cycling the resource through setting.modes;
--- Shift+click and the gamepad's X set every resource where the building's row does.
+-- Shift+click and the gamepad's X set every resource where the building's row does. Its hints are
+-- the building's GetStorageRowHints under storage_row_hint, the row's own otherwise.
 local function ResourceRow(window, site, view, setting, res)
   local name = Resources[res].display_name
   local cycle = { values = setting.modes }
 
-  AddRow(window, site, {
+  return AddRow(window, site, {
     title_align = "left",
     broadcast = setting.broadcast,
     all = view.storage_row_hint,
     own_hints = true,
     update = function(self, view)
-      local hint, hint_gamepad = view:GetStorageRowHints()
+      -- A depot row (storage_row_hint) never reads sectionStorageRow, which only the station
+      -- setting's check names: a game update renaming it leaves the depot rows drawing.
+      local hint, hint_gamepad
+      if view.storage_row_hint then
+        hint, hint_gamepad = view:GetStorageRowHints()
+      else
+        hint, hint_gamepad = sectionStorageRow.RolloverHint, sectionStorageRow.RolloverHintGamepad
+      end
+
       local style = view[setting.mode](view, res) == setting.modes[#setting.modes]
           and "InfopanelResourceNoAccept"
         or "InfopanelResourceAccept"
@@ -410,28 +419,97 @@ local function ResourceRow(window, site, view, setting, res)
   })
 end
 
+-- A resource group's title, as sectionResourceGroupStorage draws it: a plain one where the groups
+-- stay expanded, else a row opening or closing its group, one group open at a time
+-- (contextResourceAcceptToggles), the last one opened remembered as the game remembers it.
+local function ResourceGroupTitle(window, site, group, groups)
+  local resource = Resources[group.id]
+  local title = resource and resource.display_name or T(12018) -- Other Resources
+
+  if not groups then
+    local section = InfopanelSection:new({ Title = title, Icon = "" }, window, site)
+
+    section.idSectionTitle:SetTextStyle("SectionTitleR")
+    return
+  end
+
+  local section = InfopanelActiveSection:new({
+    Title = title,
+    Icon = "UI/CommonRemaster/action_arrow.png",
+    TitleHAlign = "left",
+    OnActivate = Guarded("click", function()
+      local open = not group.open
+
+      for _, other in ipairs(groups) do
+        other.expand(open and other == group)
+      end
+
+      SetLastExpandedResourceGroup(open and group.id)
+    end),
+  }, window, site)
+
+  section.idSectionTitle:SetTextStyle("SectionTitleR")
+  section.idIcon:SetImageColor(const.GameColorD)
+  section.idIcon:SetImageFit("scale-down")
+  section.idIcon:SetHAlign("center")
+  section.idIcon:SetVAlign("center")
+  section.idIcon:SetScaleModifier(point(1200, 1200))
+  section.idActiveBar:SetVisible(false)
+
+  -- sectionResourceGroupStorage:SetExpanded.
+  group.expand = function(open)
+    group.open = open
+
+    for _, row in ipairs(group.rows) do
+      row:SetVisible(open)
+    end
+
+    section.idIcon:SetAngle(open and 60 * 90 or 0)
+    section:SetIconBack(SECTIONS .. (open and "ip_sections_on.png" or "ip_sections_base.png"))
+    if open then
+      section:SetRolloverImageColor("green", true)
+    else
+      section.idRollover:SetDesaturation(0)
+      section.idRollover:SetImageColor(RGBA(255, 255, 255, 255))
+    end
+  end
+end
+
 -- As the building's storage section (sectionMultiResourceStorage, contextResourceAcceptToggles,
--- sectionResourceGroupStorage): a row per resource it lists, under its group's title, the groups
--- expanded (the depot's hide_ip_res_expansion). A lone group of other resources has no title.
+-- sectionResourceGroupStorage): a row per resource it lists, under its group's title. The groups
+-- stay expanded where there is one or the building says so (hide_ip_res_expansion), and a lone
+-- group of other resources has no title then; else one group is open, the last one opened or the
+-- first (ApplyStoredResourceGroupExpansion).
 local function ResourceRows(window, site, view, class, setting)
-  local groups = GroupResourcesForIP(setting.resources(view, class))
-  local titled = not (#groups == 1 and groups[1].id == "other_resources")
+  local groups = {}
+  for _, group in ipairs(GroupResourcesForIP(setting.resources(view, class))) do
+    if GroupResourceIds[group.id] or group.id == "other_resources" then
+      groups[#groups + 1] = { id = group.id, items = group.items, rows = {} }
+    end
+  end
+
+  local fixed = #groups <= 1 or view.hide_ip_res_expansion
+  local titled = not (fixed and #groups == 1 and groups[1].id == "other_resources")
 
   for _, group in ipairs(groups) do
-    if GroupResourceIds[group.id] or group.id == "other_resources" then
-      if titled then
-        local resource = Resources[group.id]
-        local title = InfopanelSection:new({
-          Title = resource and resource.display_name or T(12018), -- Other Resources
-          Icon = "",
-        }, window, site)
+    if titled then
+      ResourceGroupTitle(window, site, group, not fixed and groups)
+    end
 
-        title.idSectionTitle:SetTextStyle("SectionTitleR")
-      end
+    for _, res in ipairs(group.items) do
+      local row = ResourceRow(window, site, view, setting, res)
 
-      for _, res in ipairs(group.items) do
-        ResourceRow(window, site, view, setting, res)
-      end
+      row.FoldWhenHidden = true
+      group.rows[#group.rows + 1] = row
+    end
+  end
+
+  if not fixed then
+    local last = rawget(_G, "g_LastExpandedResourceGroup")
+    local open = table.find_value(groups, "id", last) or groups[1]
+
+    for _, group in ipairs(groups) do
+      group.expand(group == open)
     end
   end
 end

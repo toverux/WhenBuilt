@@ -72,12 +72,17 @@ for (const entry of settings.split(/\bkey = "/).slice(1)) {
 
 const serviceHintBlanked =
   /if ActiveLaws\.Policy_Services_DomeFocused then\s*(--[^\n]*\s*)?self:SetRolloverHint\(""\)/;
+const stationCycle =
+  /local transport_states = \{\s*\{ "balance",[^\n]*\n\s*\{ "stockpile",[^\n]*\n\s*\{ "disabled",/;
 
 const sectionUpgrades = files.get('Lua/XDef/sectionUpgrades.generated.lua') ?? '';
 const storageDepot = files.get('Lua/Buildings/StorageDepot.lua') ?? '';
 const sectionResourceGroupStorage =
   files.get('Lua/XDef/sectionResourceGroupStorage.generated.lua') ?? '';
 const sectionStorageRow = files.get('Lua/XDef/sectionStorageRow.generated.lua') ?? '';
+const contextResourceAcceptToggles =
+  files.get('Lua/XDef/contextResourceAcceptToggles.generated.lua') ?? '';
+const station = files.get('Lua/Buildings/Station.lua') ?? '';
 
 const pins: [boolean, string][] = [
   [
@@ -204,6 +209,81 @@ const pins: [boolean, string][] = [
     sectionStorageRow.includes('shortcut == "ButtonX" and self.context[1].storage_row_hint'),
     "the depot's resource row no longer sets every resource on the gamepad's X under " +
       'storage_row_hint: check all on ResourceRow, mod/Code/Rows.lua',
+  ],
+  [
+    stationCycle.test(station) &&
+      body('Lua/Buildings/Station.lua', 'Station:ToggleAcceptResource').includes('idx % #'),
+    "the station's resource row no longer cycles Balance, Stockpile, Remove: check modes on " +
+      'transport_states, mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'if not self:IsResourceEnabled(res_id) then\n\t\treturn "disabled"',
+      'return self.transport_policy[res_id] or "balance"',
+    ].every(text => body('Lua/Buildings/Station.lua', 'Station:GetTransportState').includes(text)),
+    "the station's transport state no longer reads Disabled from refused resources, then " +
+      'transport_policy, then Balance: check StationState, mod/Code/Settings.lua',
+  ],
+  [
+    /DefineClass\.Station = \{[^]*?\n\tstorage_row_hint = false,/.test(station) &&
+      sectionStorageRow.includes(
+        'if context[1].storage_row_hint then\n\t\tlocal hint, hint_gamepad = ' +
+          'context[1]:GetStorageRowHints()',
+      ),
+    "the station's resource row no longer keeps sectionStorageRow's own hints (storage_row_hint " +
+      'false): check the hints in ResourceRow, mod/Code/Rows.lua',
+  ],
+  [
+    body('Lua/Buildings/Station.lua', 'Station:GetResDesiredAmount').includes(
+      'return req:GetDesiredAmount()',
+    ) &&
+      body(
+        'Lua/Buildings/MultiResourceCubeVisuals.lua',
+        'MultiResourceCubeVisuals:RegisterResourceRequest',
+      ).includes('nil, self.desired_amount)') &&
+      body('Lua/Buildings/StorageDepot.lua', 'StorageDepot:GetResModeDesiredAmount').includes(
+        'return self.desired_amount',
+      ) &&
+      body('Lua/Buildings/StorageDepot.lua', 'StorageDepot:SetDesiredAmount').includes(
+        'Clamp(amount, 0, self:GetMaxStorageForAnyOneResource())',
+      ),
+    "the station's per-resource desired amount is no longer its desired_amount, clamped to " +
+      'GetMaxStorageForAnyOneResource: check StationDesired, mod/Code/Settings.lua',
+  ],
+  [
+    body('Lua/Buildings/Station.lua', 'Station:SetAcceptResourceState').includes(
+      'for _, station in ipairs(self.city.labels.Station) do',
+    ) &&
+      body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:AddToCityLabels').includes(
+        'self.city:AddToLabel(class .. suffix, self)',
+      ),
+    "the station's Ctrl+click no longer reaches every Station, or a site no longer joins its " +
+      "template's label: check broadcast on transport_states, mod/Code/Settings.lua, and " +
+      'LabelSites, mod/Code/Core.lua',
+  ],
+  [
+    [
+      'or table.copy(TransportableResourceIds)',
+      'if IsGameRuleActive("NoTerraforming") then',
+      'table.remove_entry(self.active_resource_groups, "Seeds")',
+    ].every(text => body('Lua/Buildings/Station.lua', 'Station:Init').includes(text)),
+    "the station's resource list no longer comes from every transportable resource, Seeds left " +
+      'out under NoTerraforming: check StationResources, mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'hide_expand = #context.ip_calculated_resources <= 1 or context.hide_ip_res_expansion',
+      'child ~= section and child.Expanded then\n\t\t\t\tchild:SetExpanded(false)',
+      'SetLastExpandedResourceGroup(section.group_id)',
+    ].every(text => contextResourceAcceptToggles.includes(text)) &&
+      [
+        'if not expand_all and g_LastExpandedResourceGroup then',
+        'target_win = target_win or sections[1]',
+      ].every(text =>
+        body('Lua/Resources.lua', 'ApplyStoredResourceGroupExpansion').includes(text),
+      ),
+    "the storage section's groups no longer open one at a time, the last one opened or the " +
+      'first: check ResourceGroupTitle and ResourceRows, mod/Code/Rows.lua',
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),

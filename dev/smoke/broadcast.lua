@@ -16,12 +16,33 @@
 --              second one unqueues it on both.
 --   a resource on two dev universal depot sites (dev/DevBridge), a Ctrl+click on Metals cycles it
 --              on both, the other's other resources staying; a Shift+click on Fuel, then the
---              gamepad's X on Metals, set every resource of the clicked site alone.
+--              gamepad's X on Metals, set every resource of the clicked site alone; on a small
+--              train station site, a Ctrl+click on Metals sets it on a big train station site and
+--              on a 3-line freight station group, the others' other resources staying, and not on a
+--              passenger station site; a plain click on the clicked site only.
 
 local state = rawget(_G, "WhenBuiltBroadcast")
 if not state then
   local function Place(id, x, y)
     return PlaceConstructionSite(UICity, id, point(x, y or 470000), 0)
+  end
+
+  -- Returns the group's last line, whose panel a player clicks.
+  local function FreightLines(x, y)
+    local q, r = WorldToHex(point(x, y))
+    local site
+
+    for line = 1, 3 do
+      site = FreightStation:PlaceConstructionSite(
+        UICity,
+        "FreightStation",
+        point(HexToWorld(q, r + 2 * (line - 1))),
+        0,
+        {}
+      )
+    end
+
+    return site
   end
   rawset(_G, "WhenBuiltBroadcast", {
     a = Place("Farm", 150000),
@@ -35,6 +56,10 @@ if not state then
     e = Place("ElectronicsFactory", 250000, 520000),
     d1 = Place("WhenBuiltDevDepot", 250000, 570000),
     d2 = Place("WhenBuiltDevDepot", 300000, 570000),
+    t1 = Place("StationSmall", 150000, 620000),
+    t2 = Place("StationBig", 250000, 620000),
+    p = Place("PassengerStation", 350000, 620000),
+    freight = FreightLines(450000, 570000),
   })
   return "broadcast: placed"
 end
@@ -42,6 +67,7 @@ end
 rawset(_G, "WhenBuiltBroadcast", nil)
 local a, b, station, post, f1, f2 = state.a, state.b, state.station, state.post, state.f1, state.f2
 local s1, s2, e, d1, d2 = state.s1, state.s2, state.e, state.d1, state.d2
+local t1, t2, p, freight = state.t1, state.t2, state.p, state.freight
 
 local failures = {}
 local function Expect(ok, text)
@@ -256,6 +282,56 @@ Expect(
   "Remove on every resource did not list them all in forbidden_resources alone"
 )
 
+local function State(site, res)
+  local view = WhenBuilt.View(site)
+
+  return view:GetTransportState(res)
+end
+
+Expect(
+  #freight.merge_leader.construction_group == 4,
+  "the 3 freight station lines did not merge into one group"
+)
+
+Params(t2).transport_states = { Concrete = "disabled" }
+Params(freight).transport_states = { Polymers = "stockpile" }
+row, hint = Click(t1, metals, true)
+Expect(row, "no Metals row on a small train station site")
+Expect(
+  hint and hint:find("Ctrl", 1, true) and not hint:find("Shift", 1, true),
+  "the station Metals row's hint does not say Ctrl, or says Shift: " .. tostring(hint)
+)
+Expect(
+  State(t1, "Metals") == "stockpile"
+    and State(t2, "Metals") == "stockpile"
+    and State(freight, "Metals") == "stockpile",
+  "Ctrl+click on a station site's Metals did not set Stockpile on every train and freight "
+    .. "station site"
+)
+Expect(
+  State(t2, "Concrete") == "disabled" and State(freight, "Polymers") == "stockpile",
+  "Ctrl+click on a station site's Metals changed another station site's other resources"
+)
+Expect(
+  Get(p, "transport_states") == nil,
+  "Ctrl+click on a station site's Metals reached a passenger station site"
+)
+
+Click(t1, metals, false)
+Expect(
+  State(t1, "Metals") == "disabled" and State(t2, "Metals") == "stockpile",
+  "a plain click on a station site's Metals reached another station site"
+)
+
+local leader = freight.merge_leader
+
+leader:ReturnResources()
+for _, line in ipairs(table.icopy(leader.construction_group)) do
+  DoneObject(line)
+end
+DoneObject(t1)
+DoneObject(t2)
+DoneObject(p)
 DoneObject(a)
 DoneObject(b)
 DoneObject(station)
