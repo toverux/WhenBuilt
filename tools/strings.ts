@@ -18,12 +18,15 @@
 //                                     translation breaking the typography rules below, and a game
 //                                     string id (T(id), any other id) the game's Lua source
 //                                     (ModTools/Src) no longer has.
+//                                     And on a T string in a copy of the shared library
+//                                     (mod/Code/Lib*.lua), which every mod ships.
 //
 // Prints what it did or found; exit 1 on a failure.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { isLib } from './lib.ts';
 import { type Mod, one, shown, some } from './mods.ts';
 
 const GAME_SOURCE = join(
@@ -375,6 +378,20 @@ function check(mod: Mod, game: Set<string>): void {
   const { strings, errors } = codeStrings(mod);
   const problems = [...errors];
   const used = codeGameIds(mod);
+  const code = join(mod.payload, 'Code');
+
+  // Every mod ships the library: a string id in it would be one mod's in another's code.
+  for (const name of readdirSync(code).filter(isLib)) {
+    const source = readFileSync(join(code, name), 'utf8');
+    const match = source.match(/\bT\s*[({]/);
+
+    if (match) {
+      problems.push(
+        `${shown(join(code, name))}:${source.slice(0, match.index).split('\n').length}: `
+          + 'a T string in the shared library (lib/): move it to the mod\'s own code',
+      );
+    }
+  }
 
   for (const [id, use] of used) {
     if (!game.has(id)) {

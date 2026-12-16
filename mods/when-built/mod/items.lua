@@ -1,4 +1,5 @@
 return {
+	PlaceObj('ModItemCode', { 'name', "Lib", 'CodeFileName', "Code/Lib.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Core", 'CodeFileName', "Code/Core.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Rows", 'CodeFileName', "Code/Rows.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Settings", 'CodeFileName', "Code/Settings.lua" }),

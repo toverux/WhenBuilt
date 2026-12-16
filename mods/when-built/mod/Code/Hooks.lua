@@ -106,53 +106,34 @@ local SITE_FALLBACKS = { -- What a failing method returns.
 }
 
 ---- Hooks ----------------------------------------------------------------------
--- Each class method is wrapped once, by wrap(original); a code reload only swaps the hook the
--- wrapper reaches through the class global at call time, class[hook]. At startup this file runs
--- before classes are built: the methods seen here are the class's own (Init is a combined method
--- once built) and the built class is a new table. A wrapper returns the game's own result, except
--- the site's range preview, which answers in the game's place and falls back to its result; the
--- hook it calls runs under Guard. A target missing from this game leaves the hook out, logged by
--- Validate.
+-- Through the library's Hook (Lib.lua). A wrapper returns the game's own result, except the site's
+-- range preview, which answers in the game's place and falls back to its result; the hook it calls
+-- runs under Guard.
 
-local function Hook(class_name, method, hook, fn, wrap)
-  local class = rawget(_G, class_name)
-  if type(class) ~= "table" or type(class[method]) ~= "function" then
-    M.hook_problems[#M.hook_problems + 1] =
-      { what = "hook " .. class_name .. "." .. method, why = "not in this game" }
-    return
-  end
-
-  if not class[hook] then
-    class[method] = wrap(class[method])
-  end
-
-  class[hook] = fn
-end
-
-Hook(
+M.Hook(
   "sectionConstructionSite",
   "Init",
-  "WhenBuiltAddSections",
+  "AddSections",
   M.Guarded("panel", AddSections),
-  function(original)
+  function(original, hook)
     return function(window, parent, site, ...)
       local results = table.pack(original(window, parent, site, ...))
-      sectionConstructionSite.WhenBuiltAddSections(window, site)
+      hook(window, site)
       return table.unpack(results, 1, results.n)
     end
   end
 )
 
-Hook("ConstructionSite", "Complete", "WhenBuiltApplyExtras", function(bld, params)
+M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params)
   M.Guard("complete (" .. bld.class .. ")", ApplyExtras, bld, params)
-end, function(original)
+end, function(original, hook)
   return function(site, ...)
     local params = site.copy_params
     local results = table.pack(original(site, ...))
     local bld = results[1]
 
     if params and IsValid(bld) then
-      ConstructionSite.WhenBuiltApplyExtras(bld, params)
+      hook(bld, params)
     end
 
     return table.unpack(results, 1, results.n)
@@ -171,7 +152,7 @@ end
 
 -- The Copy button and Building:Destroy (for the rebuild) gather through GetCopyParams; the Copy
 -- button works on a site too.
-Hook("BaseBuilding", "GetCopyParams", "WhenBuiltGatherSettings", function(bld, params)
+M.Hook("BaseBuilding", "GetCopyParams", "GatherSettings", function(bld, params)
   if type(params) == "table" then
     M.Guard(
       "gather (" .. bld.class .. ")",
@@ -180,10 +161,10 @@ Hook("BaseBuilding", "GetCopyParams", "WhenBuiltGatherSettings", function(bld, p
       params
     )
   end
-end, function(original)
+end, function(original, hook)
   return function(bld, ...)
     local results = table.pack(original(bld, ...))
-    BaseBuilding.WhenBuiltGatherSettings(bld, results[1])
+    hook(bld, results[1])
 
     return table.unpack(results, 1, results.n)
   end
@@ -202,13 +183,13 @@ local function StoredRange(value_of)
   end
 end
 
-Hook("ConstructionSite", "GetSelectionRadiusScale", "WhenBuiltSiteRadius", function(site)
+M.Hook("ConstructionSite", "GetSelectionRadiusScale", "SiteRadius", function(site)
   return StoredRange(function(key)
     return Get(site, key)
   end)
-end, function(original)
+end, function(original, hook)
   return function(site, ...)
-    local ok, range = M.Guard("range preview", ConstructionSite.WhenBuiltSiteRadius, site)
+    local ok, range = M.Guard("range preview", hook, site)
     if ok and range then
       return range
     end
@@ -232,16 +213,15 @@ local function CursorRange(controller)
 end
 
 for _, method in ipairs { "Activate", "RecreateCursorObj" } do
-  local hook = "WhenBuiltCursorRange" .. method
-  Hook(
+  M.Hook(
     "ConstructionController",
     method,
-    hook,
+    "CursorRange" .. method,
     M.Guarded("cursor range", CursorRange),
-    function(original)
+    function(original, hook)
       return function(controller, ...)
         local results = table.pack(original(controller, ...))
-        ConstructionController[hook](controller)
+        hook(controller)
 
         return table.unpack(results, 1, results.n)
       end
@@ -251,27 +231,7 @@ end
 
 -- The items dialog's methods are new on sites; the mod leaves alone one the game already defines.
 for name, method in pairs(SITE_METHODS) do
-  local hook = "WhenBuilt" .. name
-  if ConstructionSite[name] and not ConstructionSite[hook] then
-    M.hook_problems[#M.hook_problems + 1] =
-      { what = "items dialog " .. name, why = "the game defines it on sites" }
-  else
-    if not ConstructionSite[hook] then
-      ConstructionSite[name] = function(site, ...)
-        return ConstructionSite[hook](site, ...)
-      end
-    end
-
-    local fallback = SITE_FALLBACKS[name]
-    ConstructionSite[hook] = function(...)
-      local results = table.pack(M.Guard("items dialog " .. name, method, ...))
-      if not results[1] then
-        return fallback
-      end
-
-      return table.unpack(results, 2, results.n)
-    end
-  end
+  M.AddMethod("ConstructionSite", name, method, SITE_FALLBACKS[name])
 end
 
 -- Validation needs built classes and the building templates (a broadcast label). At startup the

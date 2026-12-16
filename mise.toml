@@ -23,19 +23,20 @@ run = ["mise self-update", "mise up --interactive --bump"]
 # A task taking [mod] (a folder name under mods/) acts on that mod, or on every mod with none.
 
 [tasks."check"]
-description = "Verify read-only, no game needed: the language tables, Lua formatting, the store texts, each mod's own checks (mods/<mod>/checks/)."
+description = "Verify read-only, no game needed: the language tables, Lua formatting, the store texts, the shared library's copies, each mod's own checks (mods/<mod>/checks/)."
 usage = 'arg "[mod]" help="A folder name under mods/; every mod when omitted."'
 run = [
   "mise check:strings ${usage_mod:-}",
   "mise check:stylua ${usage_mod:-}",
   "mise check:description ${usage_mod:-}",
+  "mise check:lib ${usage_mod:-}",
   "mise check:own ${usage_mod:-}",
 ]
 
 [tasks."check:stylua"]
 description = "Verifies the Lua formatting and syntax with StyLua (read-only, `mise fix` writes)."
 usage = 'arg "[mod]"'
-run = "stylua --check ${usage_mod:+mods/}${usage_mod:-.}"
+run = "stylua --check ${usage_mod:+lib mods/}${usage_mod:-.}"
 
 [tasks."check:strings"]
 description = "Fails on a duplicate string id, one outside its mod's block, or a language table not current or not fully translated."
@@ -47,6 +48,11 @@ description = "Fails on a store text (mods/<mod>/store/) that the mod's metadata
 usage = 'arg "[mod]"'
 run = "bun tools/description.ts --check ${usage_mod:-}"
 
+[tasks."check:lib"]
+description = "Fails on a copy of the shared library (lib/) that differs from it, or a mod's code list (metadata.lua, items.lua) not opening with the copies."
+usage = 'arg "[mod]"'
+run = "bun tools/lib.ts --check ${usage_mod:-}"
+
 [tasks."check:own"]
 description = "Runs each mod's own checks, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the game rules the rows or Ctrl+click mirror)."
 usage = 'arg "[mod]"'
@@ -56,14 +62,23 @@ run = "bun tools/mods.ts ${usage_mod:-} >/dev/null || exit; status=0; for check 
 # =========
 
 [tasks."fix"]
-description = "Formats the Lua code in place with StyLua, and copies each mod's store texts into its metadata.lua."
+description = "Formats the Lua code in place with StyLua, copies each mod's store texts into its metadata.lua, and the shared library (lib/) into its code."
 usage = 'arg "[mod]" help="A folder name under mods/; every mod when omitted."'
-run = ["mise fix:description ${usage_mod:-}", "stylua ${usage_mod:+mods/}${usage_mod:-.}"]
+run = [
+  "mise fix:description ${usage_mod:-}",
+  "stylua ${usage_mod:+lib mods/}${usage_mod:-.}",
+  "mise fix:lib ${usage_mod:-}",
+]
 
 [tasks."fix:description"]
 description = "Copies a mod's store texts (mods/<mod>/store/) into its mod/metadata.lua, where the game uploads them from."
 usage = 'arg "[mod]"'
 run = "bun tools/description.ts ${usage_mod:-}"
+
+[tasks."fix:lib"]
+description = "Copies the shared library (lib/Lib*.lua) into a mod's mod/Code/, and lists the copies first in its metadata.lua and items.lua."
+usage = 'arg "[mod]"'
+run = "bun tools/lib.ts ${usage_mod:-}"
 
 # ASSETS
 # ======

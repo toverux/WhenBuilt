@@ -6,9 +6,8 @@
 -- the building. The panel reads every value through a View of the future building; the mod applies
 -- its keys once the building's GameInit is done and gathers them back into GetCopyParams, so copies
 -- keep them (Hooks.lua). This file: the model and the apply.
--- The files share the WhenBuilt table, filled in load order (metadata.lua).
-
-WhenBuilt = {}
+-- The files share the WhenBuilt table, which the library (Lib.lua) creates, filled in load order
+-- (metadata.lua).
 
 local M = WhenBuilt
 
@@ -17,44 +16,8 @@ M.NOTIFICATION = "WhenBuiltComplete"
 -- A loaded mod's files are mounted here, packed or not.
 M.IMAGES = "Mod/" .. CurrentModId .. "/Images/"
 
----- Errors and log -------------------------------------------------------------
 -- A game update that renames what a setting uses is expected: validation (Validate) disables that
--- setting with one log line, no error. Anything else runs under Guard.
-
-function M.Log(fmt, ...)
-  ModLog("When Built: " .. fmt, ...)
-end
-
-M.disabled = {} -- { what, why } of each setting or hook turned off (M.hook_problems, Validate).
-M.hook_problems = {}
-M.failures = {} -- context -> count, for smoke/.
-
--- Runs fn(...) and returns true and its results, or false and the error. The first failure in a
--- context goes through procall, which logs the error with its stack and lets the game flag the mod;
--- later ones, as the panel redraws, are only counted. Every failure is one log line naming its
--- context (setting, building class, phase), which the stack lacks.
-function M.Guard(context, fn, ...)
-  local seen = M.failures[context]
-  local results = table.pack((seen and pcall or procall)(fn, ...))
-
-  if not results[1] then
-    M.failures[context] = (seen or 0) + 1
-
-    if not seen then
-      M.Log("%s failed: %s", context, tostring(results[2]))
-    end
-  end
-
-  return table.unpack(results, 1, results.n)
-end
-
--- fn wrapped in Guard, for UI callbacks.
-function M.Guarded(context, fn)
-  return function(...)
-    local results = table.pack(M.Guard(context, fn, ...))
-    return table.unpack(results, 2, results.n)
-  end
-end
+-- setting with one log line, no error. Anything else runs under Guard (Lib.lua).
 
 ---- Settings model -------------------------------------------------------------
 
@@ -636,27 +599,7 @@ function M.Validate()
     end
   end
 
-  local lines = {
-    string.format(
-      "version %s on game revision %s: %d settings, %d disabled",
-      tostring(CurrentModDef.version),
-      tostring(LuaRevision),
-      #M.SETTINGS,
-      #M.disabled
-    ),
-  }
-  for _, entry in ipairs(M.disabled) do
-    lines[#lines + 1] = "disabled " .. entry.what .. ": " .. entry.why
-  end
-  table.iappend(lines, skipped)
-
-  local banner = table.concat(lines, "\n")
-  if banner ~= M.banner then -- ModsReloaded can come again with nothing changed.
-    M.banner = banner
-    for _, line in ipairs(lines) do
-      M.Log("%s", line)
-    end
-  end
+  M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
 end
 
 M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Validate runs.
