@@ -1,6 +1,7 @@
 ---
 date: 2026-12-15
 status: accepted
+area: mods/when-built
 ---
 
 # Settings ride in the site's copy_params, intents replay after GameInit

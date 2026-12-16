@@ -1,6 +1,7 @@
 ---
 date: 2026-12-14
 status: superseded by 0003
+area: mods/when-built
 ---
 
 # Settings ride in the site's copy_params

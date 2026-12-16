@@ -1,6 +1,7 @@
 ---
 date: 2026-12-15
 status: accepted
+area: mods/when-built
 ---
 
 # The mod draws its own rows and reads the game's texts through the View

@@ -1,6 +1,6 @@
 ---
 date: 2026-12-15
-area: dev/smoke
+area: dev
 symptoms:
   - 'Outside Drone controller range'
   - 'freight lines never join'
