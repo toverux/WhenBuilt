@@ -24,7 +24,7 @@ Skip cases with an `after`: it acts on a built building.
 ## 3. A save loaded without the mod
 
 1. `game.sh fixture`, stage from the current `place.lua` cases, `game.sh save <name>`.
-2. Disable the mod from the bridge: `d = g_ModManager:GetAllModData("WhenBuilt")[1]`, `g_ModManager.active_playset:SetModEnabled(d, false)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread. The playset persists: restart.
+2. Disable the mod from the bridge: `d = g_ModManager:GetAllModData("WhenBuilt")[1]`, `g_ModManager.active_playset:SetModEnabled(d, false)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread. The playset persists once that call returns: wait for it, then restart.
 3. `game.sh load` times out on this save, as `LoadGame` waits on the missing-mod question: run `LoadGame` in a real-time thread that prints a marker instead.
 4. The question is a `PopupNotification` in `GetLoadingScreenDialog()`: `game.sh shot` it, then its `Close(1)` picks Load anyway. Wait for the marker.
 5. Complete the sites. Done when every site completes, each building holds only what `ApplyCopyParams` copies and none of the mod's own keys took effect, and `game.sh errors` is empty.
