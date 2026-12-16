@@ -11,7 +11,8 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAP, CUTS, SCENES = f'{HERE}/work/captures', f'{HERE}/work/cuts', f'{HERE}/work/scenes'
-PANELS = ['site', 'built', 'DomeBasic', 'MartianUniversity', 'HydroponicFarm', 'Apartments']
+PANELS = ['site', 'built', 'DomeBasic', 'MartianUniversity', 'HydroponicFarm',
+     'SmartApartmentsCCP1', 'FreightStation']
 
 def matte(name, box):
   """box is in 1920x1080 coordinates whatever the captures' size, measured from the right edge

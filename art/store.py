@@ -228,7 +228,8 @@ def four_panels():
   shade(c, (0, 0, 1920, 1080), 120, 120)
 
   panels = [ui(cut('panel-' + n))
-       for n in ('MartianUniversity', 'HydroponicFarm', 'DomeBasic', 'Apartments')]
+       for n in ('MartianUniversity', 'HydroponicFarm', 'SmartApartmentsCCP1',
+            'FreightStation')]
   gap = (1920 - sum(p.width for p in panels)) // 5
   x = gap
   for p in panels:

@@ -12,6 +12,8 @@ local HUBS = { point(26000, -6000), point(-30000, 7000) }
 local FACTORY = point(-3300, 0)
 -- Where the sites captured for their panel alone go.
 local PANEL = point(3300, 600)
+-- The freight station's site, from the dome, behind the dome shot's camera.
+local FREIGHT = point(-16000, -12000)
 local FACTORY_VIEW = point(4800, -6900, 10000) -- Three-quarter view, free camera.
 -- Morgan's framing, RTS camera.
 local DOME_VIEW = { point(256324, 441321, 26871), point(269465, 448054, 20244) }
@@ -152,7 +154,10 @@ function A.Setup2()
   build("OxygenTank", HexGetNearestCenter(DOME + point(4200, -10200)))
   build("MoistureVaporator", HexGetNearestCenter(DOME + point(9000, -9500)))
 
-  A.unbuilt = dome_site(site).handle
+  local unbuilt = dome_site(site)
+  local params = WhenBuilt.Params(unbuilt)
+  params.notify, params.priority = true, 3
+  A.unbuilt = unbuilt.handle
   SetGameSpeed("pause")
 end
 
@@ -176,8 +181,8 @@ function A.Factory()
 
   local params = WhenBuilt.Params(site)
   params.notify, params.priority = true, 3
-  params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 3 }
-  params.queued_upgrades = { [upgrades[1]] = true, [upgrades[3]] = true }
+  params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 4 }
+  params.queued_upgrades = { [upgrades[1]] = true, [upgrades[2]] = true }
   ObjModified(site)
   A.factory = site.handle
 
@@ -201,14 +206,53 @@ function A.OnlyOurNotification()
   end
 end
 
--- A site captured for its panel alone; it needs a moment of game time to find its dome.
+-- The settings each panel site shows changed from the defaults.
+local PANEL_PARAMS = {
+  MartianUniversity = function(params)
+    params.notify, params.closed_shifts = true, { false, false, false }
+  end,
+  HydroponicFarm = function(params, site)
+    local crops = {}
+    for _, crop in ipairs(g_Classes[site.building_class]:GetCropsAvailable()) do
+      if IsCropAvailable(crop) and #crops < 3 then
+        crops[#crops + 1] = crop
+      end
+    end
+    params.selected_crop = crops
+    UIColony:UnlockUpgrade("HydroponicFarm_Automation")
+    params.queued_upgrades = { HydroponicFarm_Automation = true }
+  end,
+  SmartApartmentsCCP1 = function(params)
+    UIColony:UnlockUpgrade("SmartApartmentsCCP1_HomeCollective")
+    params.queued_upgrades = { SmartApartmentsCCP1_HomeCollective = true }
+    params.closed_residence_slots = 5
+  end,
+  FreightStation = function(params)
+    params.transport_states = { Food = "stockpile", PreciousMinerals = "disabled" }
+  end,
+}
+
+-- A site captured for its panel alone; it needs a moment of game time to find its dome. A freight
+-- station goes outside the dome, which forbids it.
 function A.Panel(class)
   A.PanelDone()
-  local pos, angle = A.Spot(class, DOME + PANEL)
-  local site = PlaceConstructionSite(UICity, class, pos, angle)
 
-  if class == "MartianUniversity" then
-    WhenBuilt.Params(site).notify = true
+  local site
+  if class == "FreightStation" then
+    site = FreightStation:PlaceConstructionSite(
+      UICity,
+      class,
+      HexGetNearestCenter(DOME + FREIGHT),
+      0,
+      {}
+    )
+  else
+    local pos, angle = A.Spot(class, DOME + PANEL)
+    site = PlaceConstructionSite(UICity, class, pos, angle)
+  end
+
+  if PANEL_PARAMS[class] then
+    PANEL_PARAMS[class](WhenBuilt.Params(site), site)
     ObjModified(site)
   end
 
@@ -294,8 +338,14 @@ function A.Matte(colour)
   A.vignette:SetVisible(not colour)
 end
 
+-- Also hides the developer menu bar, which the bridge's developer mode shows over the scene.
 function A.Shield(on)
   A.shield:SetVisible(on)
+  for _, w in ipairs(terminal.desktop) do
+    if w.class == "DeveloperInterface" then
+      w:SetVisible(not on)
+    end
+  end
   terminal.desktop:UpdateMouseTarget()
   XDestroyRolloverWindow(true)
 end

@@ -17,7 +17,7 @@ caption_1 = Set the building’s settings directly on its construction site. And
 caption_2 = Dome policies, set before the dome is built
 
 # Screenshot 3: four panels
-caption_3 = Universities, farms, domes, residences, depots and more
+caption_3 = Universities, farms, residences, stations, depots and more
 
 # Screenshot 4: what the mod does not cover yet (the README's list).
 # Each row: game icon name | text. Keep the icon name; add or remove todo_N lines freely.

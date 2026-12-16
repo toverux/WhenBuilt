@@ -53,7 +53,7 @@ setup() {
 }
 
 panels() {
-  for class in MartianUniversity HydroponicFarm Apartments; do
+  for class in MartianUniversity HydroponicFarm SmartApartmentsCCP1 FreightStation; do
     lua "Art.Panel(\"$class\")"; sleep 2.5
     lua 'SetGameSpeed("pause")'
     selected panel; matte "$class"
