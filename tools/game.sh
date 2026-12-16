@@ -74,7 +74,9 @@ await_marker() {
 }
 
 load_save() {
-  local save="${1:-Test.savegame.sav}" marker="loaded-$(date +%s%N)"
+  local save="${1:-Test}" marker="loaded-$(date +%s%N)"
+
+  save="${save%.savegame.sav}.savegame.sav"
 
   bun "$HERE/sm.ts" "CreateRealTimeThread(function() local err = LoadGame(\"$save\") print(\"[DevBridge] $marker\", tostring(err)) FlushLogFile() end)" >/dev/null
 
