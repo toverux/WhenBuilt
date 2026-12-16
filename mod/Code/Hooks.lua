@@ -2,7 +2,7 @@
 -- game.
 
 local M = WhenBuilt
-local Is, View, Params, Get, JoinsBuilt = M.Is, M.View, M.Params, M.Get, M.JoinsBuilt
+local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
 local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
 -- Each setting's rows are built on their own: one failing leaves the others.
@@ -37,12 +37,7 @@ local function AddSections(window, site)
   for _, setting in ipairs(M.SETTINGS) do
     M.row_context = setting.key .. " (" .. class.class .. ")"
     M.Guard("build " .. M.row_context, function()
-      if
-        setting.row
-        and Is(class, setting.class)
-        and (not joins or setting.whole)
-        and (not setting.when or setting.when(view, class))
-      then
+      if setting.row and (not joins or setting.whole) and Matches(setting, view, class) then
         setting.row(window, site, view, class, setting)
       end
     end)

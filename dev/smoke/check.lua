@@ -13,7 +13,8 @@ for i, case in ipairs(pending) do
   local bld = HandleToObject[case.handle]
 
   -- A path walks the building's fields (closed_shifts.2,
-  -- upgrades_under_construction.<id>.canceled); "nil" wants the field absent.
+  -- upgrades_under_construction.<id>.canceled) or calls its methods (GetResStorageMode(Metals));
+  -- "nil" wants the field absent.
   local bad = {}
   for path, want in sorted_pairs(case.expect) do
     local got = bld
@@ -23,7 +24,12 @@ for i, case in ipairs(pending) do
         break
       end
 
-      got = got[tonumber(part) or part]
+      local method, arg = part:match("^(%w+)%((%w*)%)$")
+      if method then
+        got = got[method](got, arg)
+      else
+        got = got[tonumber(part) or part]
+      end
     end
 
     if want == "nil" and got == nil then

@@ -17,8 +17,17 @@
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
 --             the building's own); false where the game's control does not broadcast.
 --   needs     other methods of the building its functions call, checked like get/set/toggle/shows.
+--   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
+--             requests a site lacks; the View answers each with its fn, and Validate checks the
+--             names.
 --   check     check(): why it cannot work in this game, beyond the names above, or nil.
 --   dlc       the DLC it needs; without it the setting is skipped, not disabled.
+-- Resource rows (ResourceRows) take, besides answers:
+--   resources resources(view, class): the resources the built building lists.
+--   modes     the cycle of a resource's modes a click steps through, the last one refusing it.
+--   mode      the getter in answers giving a resource's mode.
+--   write     write(params, view, resources, mode): records mode for each resource in params, the
+--             site's table, view being the site's View.
 -- Validate (Core.lua) disables an entry whose names are gone from the game, so name every method an
 -- entry calls on the building in get, set, toggle, shows, or needs. The mod builds the table under
 -- Guard: a vanilla name it reads failing leaves the mod without settings, logged, rather than
@@ -71,6 +80,25 @@ local function Settings()
   local function LifeSupport(view)
     return view.life_support
   end -- sectionDome's condition (ipBuilding).
+
+  -- The universal depot's copy keys: storage_modes holds Store and Stockpile, forbidden_resources
+  -- lists the removed resources, Auto is in neither. A copy of a depot whose resource had no
+  -- request when set to Remove carries it in storage_modes (StorageDepot:SetResStorageMode).
+  local DEPOT_MODES = { store = true, stockpile = true, remove = true }
+
+  local function Forbidden(view)
+    local list = view.forbidden_resources
+    return type(list) == "table" and list or empty_table
+  end
+
+  local function DepotMode(view, res)
+    if table.find(Forbidden(view), res) then
+      return "remove"
+    end
+
+    local modes = view.storage_modes
+    return modes and modes[res] or "auto"
+  end
 
   return {
     {
@@ -610,6 +638,64 @@ local function Settings()
         end
 
         return next(queued) and queued or nil
+      end,
+    },
+    -- Last, as the game's storage section follows its upgrades. The game applies both keys and
+    -- copies them; the mechanized depots keep their storage_mode setting.
+    {
+      key = "storage_modes",
+      class = "UniversalStorageDepotBase",
+      apply = false,
+      row = M.ResourceRows,
+      when = function(view)
+        return view.show_depot_details
+      end,
+      needs = {
+        "GetResAcceptIcon",
+        "ResourceRolloverText",
+        "GetStorageRowHints",
+        "SetStorableResources",
+      },
+      check = function()
+        return type(rawget(_G, "GroupResourcesForIP")) ~= "function" and "no GroupResourcesForIP"
+      end,
+      valid = function(value)
+        -- A depot with no modes set copies as false (StorageDepot:GatherCopyParams).
+        if type(value) ~= "table" then
+          return value == false
+        end
+
+        for res, mode in pairs(value) do
+          if type(res) ~= "string" or not DEPOT_MODES[mode] then
+            return false
+          end
+        end
+
+        return true
+      end,
+      answers = { GetResStorageMode = DepotMode },
+      -- UniversalStorageDepotBase:CreateResourceRequests adds to the template's list.
+      resources = function(view, class)
+        local depot = setmetatable({}, { __index = view })
+        class.SetStorableResources(depot)
+        return depot.storable_resources
+      end,
+      modes = { "store", "auto", "stockpile", "remove" }, -- StorageDepotModes.
+      mode = "GetResStorageMode",
+      write = function(params, view, resources, mode)
+        local modes = table.copy(view.storage_modes or empty_table)
+        local forbidden = table.icopy(Forbidden(view))
+
+        for _, res in ipairs(resources) do
+          modes[res] = (mode == "store" or mode == "stockpile") and mode or nil
+          table.remove_entry(forbidden, res)
+          if mode == "remove" then
+            forbidden[#forbidden + 1] = res
+          end
+        end
+
+        params.storage_modes = next(modes) and modes or nil
+        params.forbidden_resources = forbidden
       end,
     },
   }

@@ -14,6 +14,9 @@
 --   an upgrade a Ctrl+click on a factory's Factory AI row queues it on both factories and not on an
 --              ElectronicsFactory site, with a hint that toggles and never starts construction; a
 --              second one unqueues it on both.
+--   a resource on two dev universal depot sites (dev/DevBridge), a Ctrl+click on Metals cycles it
+--              on both, the other's other resources staying; a Shift+click on Fuel, then the
+--              gamepad's X on Metals, set every resource of the clicked site alone.
 
 local state = rawget(_G, "WhenBuiltBroadcast")
 if not state then
@@ -30,13 +33,15 @@ if not state then
     s1 = Place("School", 150000, 570000),
     s2 = Place("School", 200000, 570000),
     e = Place("ElectronicsFactory", 250000, 520000),
+    d1 = Place("WhenBuiltDevDepot", 250000, 570000),
+    d2 = Place("WhenBuiltDevDepot", 300000, 570000),
   })
   return "broadcast: placed"
 end
 
 rawset(_G, "WhenBuiltBroadcast", nil)
 local a, b, station, post, f1, f2 = state.a, state.b, state.station, state.post, state.f1, state.f2
-local s1, s2, e = state.s1, state.s2, state.e
+local s1, s2, e, d1, d2 = state.s1, state.s2, state.e, state.d1, state.d2
 
 local failures = {}
 local function Expect(ok, text)
@@ -47,9 +52,9 @@ end
 
 local Get, Params = WhenBuilt.Get, WhenBuilt.Params
 
--- Runs a click on the row of site whose rollover title has id title_id, Ctrl held or not, or the
--- gamepad's Y.
-local function Click(site, title_id, ctrl, button_y)
+-- Runs a click on the row of site whose rollover title has id title_id, Ctrl held or not, Shift
+-- held or not, or the gamepad's button ("Y" or "X").
+local function Click(site, title_id, ctrl, button, shift)
   local window, row = XWindow:new({}, terminal.desktop)
 
   sectionConstructionSite.WhenBuiltAddSections(window, site)
@@ -73,14 +78,20 @@ local function Click(site, title_id, ctrl, button_y)
     -- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
     local pressed = terminal.IsKeyPressed
     terminal.IsKeyPressed = function(key)
+      -- Not the real keys, which a keystroke elsewhere on the machine can hold.
       if key == const.vkControl then
-        return ctrl -- Not the real key, which a keystroke elsewhere on the machine can hold.
+        return ctrl
+      end
+      if key == const.vkShift then
+        return shift
       end
 
       return pressed(key)
     end
-    if button_y then
+    if button == "Y" then
       row:OnAltActivate(site, true)
+    elseif button == "X" then
+      row:OnShortcut("ButtonX", "gamepad")
     else
       row:OnActivate(site)
     end
@@ -91,7 +102,7 @@ local function Click(site, title_id, ctrl, button_y)
   return row, hint
 end
 
-Params(b).forbidden_resources = { Metals = true }
+Params(b).forbidden_resources = { "Metals" }
 
 local row, hint = Click(a, 594802000011, true)
 Expect(row, "no priority row on a Farm site")
@@ -106,7 +117,7 @@ Expect(
     .. tostring(want)
 )
 Expect(
-  Get(b, "forbidden_resources", empty_table).Metals,
+  table.find(Get(b, "forbidden_resources", empty_table), "Metals"),
   "Ctrl+click wiped the other Farm site's own settings"
 )
 
@@ -117,7 +128,7 @@ Expect(
 )
 
 want = WhenBuilt.NextValue(WhenBuilt.SETTINGS_BY_KEY.priority, Get(a, "priority"), 1)
-Click(a, 594802000011, false, true)
+Click(a, 594802000011, false, "Y")
 Expect(
   Get(a, "priority") == want and Get(b, "priority") == want,
   "the gamepad's Y did not step the priority up on both Farm sites"
@@ -206,6 +217,45 @@ Expect(
   "a second Ctrl+click did not unqueue Factory AI on both factory sites"
 )
 
+local function Mode(site, res)
+  local view = WhenBuilt.View(site)
+  return view:GetResStorageMode(res)
+end
+
+local metals, fuel = TGetID(Resources.Metals.display_name), TGetID(Resources.Fuel.display_name)
+Params(d2).storage_modes = { Concrete = "stockpile" }
+row, hint = Click(d1, metals, true)
+Expect(row, "no Metals row on a dev universal depot site")
+Expect(
+  hint and hint:find("Ctrl", 1, true) and hint:find("Shift", 1, true),
+  "the Metals row's hint does not say Ctrl and Shift: " .. tostring(hint)
+)
+Expect(
+  Mode(d1, "Metals") == "stockpile" and Mode(d2, "Metals") == "stockpile",
+  "Ctrl+click on Metals did not move it from Auto to Stockpile on both depot sites"
+)
+Expect(Mode(d2, "Concrete") == "stockpile", "Ctrl+click on Metals changed the other's Concrete")
+
+Click(d1, fuel, false, nil, true)
+local all = true
+for _, res in ipairs(WhenBuiltDevDepot.storable_resources) do
+  all = all and Mode(d1, res) == "stockpile"
+end
+Expect(all, "Shift+click on Fuel did not set every resource of the depot site to Stockpile")
+Expect(Mode(d2, "Fuel") == "auto", "Shift+click reached the other depot site")
+
+Click(d1, metals, false, "X")
+all = true
+for _, res in ipairs(WhenBuiltDevDepot.storable_resources) do
+  all = all and Mode(d1, res) == "remove"
+end
+Expect(all, "the gamepad's X did not set every resource of the depot site to Remove")
+Expect(
+  #Get(d1, "forbidden_resources") == #WhenBuiltDevDepot.storable_resources
+    and Get(d1, "storage_modes") == nil,
+  "Remove on every resource did not list them all in forbidden_resources alone"
+)
+
 DoneObject(a)
 DoneObject(b)
 DoneObject(station)
@@ -215,4 +265,6 @@ DoneObject(f2)
 DoneObject(s1)
 DoneObject(s2)
 DoneObject(e)
+DoneObject(d1)
+DoneObject(d2)
 return (#failures == 0 and "PASS broadcast" or "FAIL broadcast\n" .. table.concat(failures, "\n"))

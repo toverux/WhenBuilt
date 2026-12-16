@@ -8,5 +8,6 @@ return PlaceObj('ModDef', {
 	'saved_with_revision', 411514,
 	'code', {
 		"Code/DevBridge.lua",
+		"Code/DevDepot.lua",
 	},
 })

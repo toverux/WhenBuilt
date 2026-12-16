@@ -120,7 +120,7 @@ smoke() {
   out+=$'\n'"$(step freight)"
   sleep 2
   out+=$'\n'"$(step freight)"
-  out+=$'\n'"$(step panels)"
+  out+=$'\n'"$(SM_TIMEOUT_MS=30000 step panels)"
   out+=$'\n'"$(step broadcast)"
   sleep 2
   out+=$'\n'"$(step broadcast)"

@@ -104,6 +104,20 @@ local cases = {
     { storage_mode = "stockpile" },
     { stockpiling = true, is_unloading = false },
   },
+  -- Not Food, which another mod (FTF Light) refuses on every new universal depot.
+  {
+    "WhenBuiltDevDepot",
+    {
+      storage_modes = { Metals = "store", Concrete = "stockpile" },
+      forbidden_resources = { "Polymers" },
+    },
+    {
+      ["GetResStorageMode(Metals)"] = "store",
+      ["GetResStorageMode(Concrete)"] = "stockpile",
+      ["GetResStorageMode(Polymers)"] = "remove",
+      ["GetResStorageMode(Fuel)"] = "auto",
+    },
+  },
   { "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
   { "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
   {
@@ -213,7 +227,7 @@ for i, case in ipairs(cases) do
 
     site.copy_params = case[2]
     case[2].closed_workplaces = case[2].closed_workplaces or {}
-    case[2].forbidden_resources = {}
+    case[2].forbidden_resources = case[2].forbidden_resources or {}
     bld = site:Complete(true)
   end
 

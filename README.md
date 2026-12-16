@@ -43,7 +43,7 @@ A site placed with the game's Copy button starts with the copied building's sett
 - Domes: birth policy, immigration, working and services in connected domes.
 - Farms: crops. Food processing plants: recipes.
 - Triboelectric scrubbers, subsurface heaters and other ranged buildings: range. Drone hubs: work radius.
-- Storage and elevators: shuttle access. Mechanized depots: storage mode.
+- Storage and elevators: shuttle access. Mechanized depots: storage mode. Universal depots that are built from a site, such as Red Horizon's Large Universal Depot: each resource's storage mode.
 - Hotels: tourists only. Shuttle hubs: transport mode. Stirling generators: open or closed.
 - Buildings with upgrades: queued upgrades, whose construction starts when the building completes.
 - Freight stations: lines built side by side share one set of settings, which goes to the station they become.
@@ -65,7 +65,7 @@ A game update can rename something a setting relies on. When that happens, the m
 
 ## Removing the mod
 
-A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access and shuttle hub transport mode. The others, such as ranges, crops, dome policies, an elevator's shuttle access and queued upgrades, need the mod and are dropped.
+A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access, a universal depot's storage modes and a shuttle hub's transport mode. The others, such as ranges, crops, dome policies, an elevator's shuttle access and queued upgrades, need the mod and are dropped.
 
 ## Reporting a problem
 

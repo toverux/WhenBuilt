@@ -208,6 +208,11 @@ end
 
 local Is = IsKindOfClasses -- A class name or a list of them.
 
+-- Whether setting is one a building of class has, view being its site's View.
+local function Matches(setting, view, class)
+  return Is(class, setting.class) and (not setting.when or setting.when(view, class))
+end
+
 -- The labels the building will join (Building:AddToCityLabels), recorded instead of joined.
 local function Labels(view, class)
   local labels = { class.class }
@@ -284,8 +289,9 @@ end
 -- Read-only stand-in for the future building: its settings, then the value it sets itself (a
 -- setting's initial), then template, then class, with modifiers on modifiable properties.
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
--- setting's getter (setting.get) answers with the setting. A text bound to it (WithTags, Rows.lua)
--- fills its tags from it.
+-- setting's getter (setting.get) answers with the setting, and a per-resource getter it answers
+-- (setting.answers) with its function. A text bound to it (WithTags, Rows.lua) fills its tags from
+-- it.
 -- Returns view, class; nil for sites of anything but a building.
 local function View(site)
   local template = Template(site)
@@ -312,9 +318,10 @@ local function View(site)
 
       local getter = M.SETTINGS_BY_GETTER[key]
       if getter and Is(class, getter.class) then
-        return function(view)
-          return view[getter.key]
-        end
+        return getter.answers and getter.answers[key]
+          or function(view)
+            return view[getter.key]
+          end
       end
 
       local setting = M.SETTINGS_BY_KEY[key]
@@ -525,8 +532,8 @@ end
 ---- Validation -----------------------------------------------------------------
 
 -- Why the setting cannot work in this game, or nil: a class it names is gone, or a method it calls
--- by name (get, set, toggle, shows, needs), its button class or status getter, or what its check()
--- reports. Lookups run on built classes, which hold inherited methods.
+-- by name (get, set, toggle, shows, needs, answers), its button class or status getter, or what its
+-- check() reports. Lookups run on built classes, which hold inherited methods.
 local function Broken(setting)
   if setting.dlc and not IsDlcAvailable(setting.dlc) then
     return
@@ -535,6 +542,9 @@ local function Broken(setting)
   local classes = type(setting.class) == "table" and setting.class or { setting.class }
   local methods = { setting.get, setting.set, setting.toggle, setting.shows }
   for _, name in ipairs(setting.needs or empty_table) do
+    methods[#methods + 1] = name
+  end
+  for name in pairs(setting.answers or empty_table) do
     methods[#methods + 1] = name
   end
 
@@ -598,6 +608,9 @@ function M.Validate()
       if setting.get then
         M.SETTINGS_BY_GETTER[setting.get] = setting
       end
+      for name in pairs(setting.answers or empty_table) do
+        M.SETTINGS_BY_GETTER[name] = setting
+      end
     end
   end
 
@@ -626,8 +639,8 @@ end
 
 M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Validate runs.
 
-M.Is, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
-  Is, View, Params, Get, Shared, JoinsBuilt, Broadcast
+M.Is, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
+  Is, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
 M.Observed = Observed -- For dev/smoke.

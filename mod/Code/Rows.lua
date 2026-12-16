@@ -3,8 +3,8 @@
 -- after M.row_context, the setting AddSections is building (Hooks.lua).
 
 local M = WhenBuilt
-local Is, View, Params, Get, NextValue, SlotsClosedAfterToggle =
-  M.Is, M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
+local Matches, View, Params, Get, NextValue, SlotsClosedAfterToggle =
+  M.Matches, M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
 
 local SECTIONS = "UI/IconsRemaster/Sections/"
 local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
@@ -137,18 +137,26 @@ local function BuiltOnlyOnce(site)
   return ok and once
 end
 
--- A clickable row; row.update(self, view) draws it from a fresh View. row.change(step, win) (step 1
--- on left click or the gamepad's A, -1 on right click; win is the row) returns the edit to make, a
--- function of the site, which Ctrl+click or the gamepad's Y makes on every site of the building
--- (M.Broadcast), as the game's rows do. row.broadcast, as the SETTINGS field: a label to reach
--- instead, or false for a row that does neither, a picker (its items do it) or a control the game
--- does not broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines; a
--- row whose update blanks its hint gets none. Returns the row.
+local function ShiftHeld()
+  local ok, held = M.Guard("all resources", terminal.IsKeyPressed, const.vkShift)
+  return ok and held
+end
+
+-- A clickable row; row.update(self, view) draws it from a fresh View. row.change(step, win, all)
+-- (step 1 on left click or the gamepad's A, -1 on right click; win is the row) returns the edit to
+-- make, a function of the site, which Ctrl+click or the gamepad's Y makes on every site of the
+-- building (M.Broadcast), as the game's rows do. row.all: Shift+click and the gamepad's X pass all,
+-- as on the game's storage rows. row.broadcast, as the SETTINGS field: a label to reach instead, or
+-- false for a row that does neither, a picker (its items do it) or a control the game does not
+-- broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines; a row whose
+-- update blanks its hint gets none. Under row.own_hints they are the game's own, broadcast lines
+-- included, and the row takes no right click, as the game's storage row (XSection:OnAltActivate is
+-- empty). Returns the row.
 local function AddRow(parent, site, row)
   local broadcasts = row.broadcast ~= false
 
-  local function Click(self, step, broadcast)
-    local edit = row.change(step, self)
+  local function Click(self, step, broadcast, all)
+    local edit = row.change(step, self, all)
     if edit then
       M.Broadcast(site, broadcasts and broadcast, edit, row.broadcast)
     end
@@ -158,7 +166,7 @@ local function AddRow(parent, site, row)
     or BuildingTemplates[site.building_class].display_name
 
   -- The game drops these lines on a building built only once, but not on the dome rows.
-  local hints = broadcasts and (row.broadcast or not BuiltOnlyOnce(site))
+  local hints = broadcasts and not row.own_hints and (row.broadcast or not BuiltOnlyOnce(site))
 
   local win = g_Classes[row.class or "InfopanelActiveSection"]:new({
     TitleHAlign = row.title_align or "center",
@@ -182,16 +190,29 @@ local function AddRow(parent, site, row)
       end
     end),
     OnActivate = Guarded("click", function(self, context, gamepad)
-      Click(self, 1, not gamepad and CtrlHeld())
+      Click(self, 1, not gamepad and CtrlHeld(), not gamepad and row.all and ShiftHeld())
     end),
     OnAltActivate = Guarded("click", function(self, context, gamepad)
-      if not gamepad then
+      if not gamepad and not row.own_hints then
         Click(self, -1, CtrlHeld())
-      elseif broadcasts then
+      elseif gamepad and broadcasts then
         Click(self, 1, true)
       end
     end),
   }, parent, site)
+
+  if row.all then
+    local Shortcut = Guarded("click", function(self, shortcut)
+      if shortcut == "ButtonX" and self.enabled then
+        Click(self, 1, false, true)
+        return "break"
+      end
+    end)
+
+    win.OnShortcut = function(self, shortcut, source)
+      return Shortcut(self, shortcut) or InfopanelActiveSection.OnShortcut(self, shortcut, source)
+    end
+  end
 
   win:OnContextUpdate(site)
   return win
@@ -206,7 +227,7 @@ local function AddCycleRow(window, site, setting, row)
 
     return function(target)
       local view, class = View(target)
-      if view and Is(class, setting.class) and (not setting.when or setting.when(view, class)) then
+      if view and Matches(setting, view, class) then
         Params(target)[setting.key] = value
       end
     end
@@ -342,6 +363,77 @@ local function StorageModeRow(window, site, view, class, setting)
       self:SetRolloverText(view:ResourceRolloverText(res))
     end,
   })
+end
+
+-- As the building's resource row (sectionStorageRow), cycling the resource through setting.modes;
+-- Shift+click and the gamepad's X set every resource where the building's row does.
+local function ResourceRow(window, site, view, setting, res)
+  local name = Resources[res].display_name
+  local cycle = { values = setting.modes }
+
+  AddRow(window, site, {
+    title_align = "left",
+    broadcast = setting.broadcast,
+    all = view.storage_row_hint,
+    own_hints = true,
+    update = function(self, view)
+      local hint, hint_gamepad = view:GetStorageRowHints()
+      local style = view[setting.mode](view, res) == setting.modes[#setting.modes]
+          and "InfopanelResourceNoAccept"
+        or "InfopanelResourceAccept"
+
+      self:SetIcon(view:GetResAcceptIcon(res))
+      self:SetIconBack(SECTIONS .. "ip_sections_base.png")
+      self.idSectionTitle:SetTextStyle(style)
+      self:SetTitle(name)
+      self:SetRolloverTitle(name)
+      self:SetRolloverText(view:ResourceRolloverText(res))
+      self:SetRolloverHint(WithTags(hint, view))
+      self:SetRolloverHintGamepad(WithTags(hint_gamepad, view))
+    end,
+    change = function(step, _, all)
+      local view = View(site)
+      local mode = NextValue(cycle, view[setting.mode](view, res), step)
+
+      return function(target)
+        local view, class = View(target)
+        if view and Matches(setting, view, class) then
+          setting.write(
+            Params(target),
+            view,
+            all and setting.resources(view, class) or { res },
+            mode
+          )
+        end
+      end
+    end,
+  })
+end
+
+-- As the building's storage section (sectionMultiResourceStorage, contextResourceAcceptToggles,
+-- sectionResourceGroupStorage): a row per resource it lists, under its group's title, the groups
+-- expanded (the depot's hide_ip_res_expansion). A lone group of other resources has no title.
+local function ResourceRows(window, site, view, class, setting)
+  local groups = GroupResourcesForIP(setting.resources(view, class))
+  local titled = not (#groups == 1 and groups[1].id == "other_resources")
+
+  for _, group in ipairs(groups) do
+    if GroupResourceIds[group.id] or group.id == "other_resources" then
+      if titled then
+        local resource = Resources[group.id]
+        local title = InfopanelSection:new({
+          Title = resource and resource.display_name or T(12018), -- Other Resources
+          Icon = "",
+        }, window, site)
+
+        title.idSectionTitle:SetTextStyle("SectionTitleR")
+      end
+
+      for _, res in ipairs(group.items) do
+        ResourceRow(window, site, view, setting, res)
+      end
+    end
+  end
 end
 
 -- As the building's Heavy Workload row (sectionWorkshifts).
@@ -984,6 +1076,7 @@ M.PriorityRow = PriorityRow
 M.ButtonRow = ButtonRow
 M.PolicyRow = PolicyRow
 M.StorageModeRow = StorageModeRow
+M.ResourceRows = ResourceRows
 M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows
 M.ResidenceSection = ResidenceSection

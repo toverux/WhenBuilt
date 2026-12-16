@@ -74,6 +74,10 @@ const serviceHintBlanked =
   /if ActiveLaws\.Policy_Services_DomeFocused then\s*(--[^\n]*\s*)?self:SetRolloverHint\(""\)/;
 
 const sectionUpgrades = files.get('Lua/XDef/sectionUpgrades.generated.lua') ?? '';
+const storageDepot = files.get('Lua/Buildings/StorageDepot.lua') ?? '';
+const sectionResourceGroupStorage =
+  files.get('Lua/XDef/sectionResourceGroupStorage.generated.lua') ?? '';
+const sectionStorageRow = files.get('Lua/XDef/sectionStorageRow.generated.lua') ?? '';
 
 const pins: [boolean, string][] = [
   [
@@ -166,6 +170,45 @@ const pins: [boolean, string][] = [
     "an upgrade unlocked or locked no longer reopens a site's panel (UpgradeUnlocks.lua, " +
       "Building's parents): refresh UpgradeRows on UpgradeUnlocked and UpgradeLocked, " +
       'mod/Code/Rows.lua',
+  ],
+  [
+    storageDepot.includes('local StorageDepotModes = { "store", "auto", "stockpile", "remove" }'),
+    "the depot's resource row no longer cycles Store, Auto, Stockpile, Remove: check modes on " +
+      'storage_modes, mod/Code/Settings.lua',
+  ],
+  [
+    storageDepot.includes('for _, res in ipairs(params.forbidden_resources) do') &&
+      storageDepot.includes('for _, res in ipairs(self.copy_forbidden_resources) do'),
+    'the universal depot no longer reads forbidden_resources as a list of resources: check ' +
+      'write on storage_modes, mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'not self:IsStoring(res) then\n\t\treturn "remove"',
+      'self.storage_modes[res] or "auto"',
+    ].every(text =>
+      body('Lua/Buildings/StorageDepot.lua', 'StorageDepot:GetResStorageMode').includes(text),
+    ),
+    "the depot's resource mode no longer reads Remove from refused resources, then " +
+      'storage_modes, then Auto: check DepotMode, mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'GroupResourceIds[context.group.id]  or context.group.id == "other_resources"',
+      'not (context.group.id == "other_resources" and #context.ip_calculated_resources == 1)',
+    ].every(text => sectionResourceGroupStorage.includes(text)),
+    "the depot's storage section no longer shows only the known resource groups, each titled " +
+      'but a lone group of other resources: check ResourceRows, mod/Code/Rows.lua',
+  ],
+  [
+    sectionStorageRow.includes('shortcut == "ButtonX" and self.context[1].storage_row_hint'),
+    "the depot's resource row no longer sets every resource on the gamepad's X under " +
+      'storage_row_hint: check all on ResourceRow, mod/Code/Rows.lua',
+  ],
+  [
+    !sectionStorageRow.includes('OnAltActivate'),
+    "the depot's resource row now takes a right click: check the own_hints right click in " +
+      'AddRow, mod/Code/Rows.lua',
   ],
 ];
 

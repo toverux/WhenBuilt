@@ -194,6 +194,36 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   DoneObject(site)
 end
 
+-- A universal depot site has a row per resource it stores, with the game's storage mode icon, and a
+-- Space Elevator site, whose built panel has no storage section, none.
+local DEPOT_RESOURCES = { "Metals", "Concrete", "Polymers", "Fuel" }
+for _, id in ipairs { "WhenBuiltDevDepot", "SpaceElevator" } do
+  local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
+  local window, rows = XWindow:new({}, terminal.desktop), {}
+  sectionConstructionSite.WhenBuiltAddSections(window, site)
+
+  for _, win in ipairs(window) do
+    local title = IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle())
+    for res, def in pairs(Resources) do
+      if title and title == TGetID(def.display_name) then
+        rows[res] = win.idIcon:GetImage()
+      end
+    end
+  end
+
+  if id == "SpaceElevator" and next(rows) then
+    failures[#failures + 1] = "SpaceElevator: a site has resource rows"
+  end
+  for _, res in ipairs(id == "WhenBuiltDevDepot" and DEPOT_RESOURCES or empty_table) do
+    if rows[res] ~= "UI/IconsRemaster/Sections/auto_store.tga" then
+      failures[#failures + 1] = id .. ": the " .. res .. " row is " .. tostring(rows[res])
+    end
+  end
+
+  window:delete()
+  DoneObject(site)
+end
+
 -- A copy carries the copied building's range: the construction cursor previews it, and the
 -- template's range without one.
 local controller = GetConstructionController("construction")
