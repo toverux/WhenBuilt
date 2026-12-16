@@ -10,7 +10,7 @@ The mod's icons and its store images, each written to `mod/Images/` by a script 
    - `python3 art/buttons.py`: `mod/Images/Buttons/`, the row icons cut from the game's button sprites. A new name goes in its lists and in `BUTTON_BACKS` (`mod/Code/Rows.lua`).
    - `python3 art/store.py`: the preview, its square Steam version and the four screenshots, from `texts.txt`, `backgrounds/` and `work/`. A fresh clone has no `work/`: run `icons.py`, then capture, first.
 3. `mise images:optimize`.
-4. Open every image rewritten. For an icon, also look at it in game: `tools/game.sh reload`, then a construction site's panel; the notification icon shows only after `tools/game.sh restart` (reload keeps the existing preset).
+4. Open every image rewritten. For an icon, also look at it in game: `tools/game.sh reload`, then a construction site's panel; the notification icon shows once its notification is removed for a few seconds and raised again, greyed: only its light and shade count.
 
 ## Capture
 
