@@ -56,7 +56,7 @@ local function Titles(site)
   return titles
 end
 
--- The validations below replace what startup's left in M.disabled, which health.lua reads.
+-- The validations below replace what startup's left in M.disabled, which dev/health.lua reads.
 for _, entry in ipairs(M.disabled) do
   Expect(false, "disabled at startup: " .. entry.what .. ": " .. entry.why)
 end

@@ -1,45 +1,26 @@
 """Captures to the pieces store.py composes.
 Usage: python3 mods/when-built/art/cut.py (after capture.sh)
 Reads work/captures/, writes work/cuts/panel-<name>.png, work/cuts/notification.png and
-work/scenes/<name>.jpg.
-A matte pair is the interface captured over a black then a white full-screen window: per pixel,
-alpha = 1 - (white - black) and colour = black / alpha, so a cut keeps the game's own
-transparency."""
+work/scenes/<name>.jpg: each panel and the notification cut from its matte pair by the repo's
+art/capture.py, each scene the clean capture as a JPEG."""
 
 import os
+import sys
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, f'{HERE}/../../../art')
+from capture import cut
 CAP, CUTS, SCENES = f'{HERE}/work/captures', f'{HERE}/work/cuts', f'{HERE}/work/scenes'
 PANELS = ['site', 'built', 'DomeBasic', 'MartianUniversity', 'HydroponicFarm',
      'SmartApartmentsCCP1', 'FreightStation']
-
-def matte(name, box):
-  """box is in 1920x1080 coordinates whatever the captures' size, measured from the right edge
-    when it lies in the right half: the interface docks to the edges and does not scale exactly
-    with the window."""
-  black, white = (Image.open(f'{CAP}/{name}-{c}.png').convert('RGB') for c in ('black', 'white'))
-  k = black.height / 1080
-  x0, y0, x1, y1 = box
-  xs = (black.width - (1920 - x0) * k,
-     black.width - (1920 - x1) * k) if x0 >= 960 else (x0 * k, x1 * k)
-  box = (round(xs[0]), round(y0 * k), round(xs[1]), round(y1 * k))
-
-  b = np.asarray(black.crop(box), dtype=np.float32)
-  w = np.asarray(white.crop(box), dtype=np.float32)
-  alpha = np.clip(1 - (w - b).mean(axis=2) / 255, 0, 1)
-  alpha[alpha < .03] = 0
-  rgb = np.clip(b / np.maximum(alpha, .02)[..., None], 0, 255)
-
-  im = Image.fromarray(np.dstack([rgb, alpha * 255]).astype(np.uint8), 'RGBA')
-  return im.crop(im.getbbox())
 
 def notification():
   """The "Construction Complete" row. In game its bar is about 80% opaque all along and fades out
     to the right, a smudge over a bright scene: here the bar keeps its own colour at full opacity up
     to the end of the text, then fades out over the game's own length."""
-  a = np.asarray(matte('built', (0, 64, 640, 420)), dtype=np.float32)
+  a = np.asarray(cut(CAP, 'built', (0, 64, 640, 420)), dtype=np.float32)
   al = a[..., 3] / 255
   band = np.nonzero(al[:, int(al.shape[1] * .6)] > .25)[0]          # The bar's rows.
   top, bottom = max(band[0] - 16, 0), min(band[-1] + 16, al.shape[0])
@@ -61,7 +42,7 @@ def notification():
 os.makedirs(CUTS, exist_ok=True)
 os.makedirs(SCENES, exist_ok=True)
 for name in PANELS:
-  matte(name, (1380, 64, 1920, 1015)).save(f'{CUTS}/panel-{name}.png')
+  cut(CAP, name, (1380, 64, 1920, 1015)).save(f'{CUTS}/panel-{name}.png')
 notification().save(f'{CUTS}/notification.png')
 
 for name in ('site', 'built', 'dome'):

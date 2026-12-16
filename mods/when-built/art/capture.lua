@@ -1,8 +1,8 @@
--- Scene and helpers for capture.sh, sent through the bridge. State lives in the global Art.
--- Positions are for the map of `tools/game.sh fixture`.
+-- When Built's scene for the repo's art/capture.sh, sent through the bridge after its helpers
+-- (art/capture.lua), into the same global Art. Positions are for the map of `tools/game.sh fixture`.
 
-local A = rawget(_G, "Art") or { made = {}, hidden = {} }
-rawset(_G, "Art", A)
+local A = rawget(_G, "Art")
+A.made = A.made or {}
 
 local DOME = point(255000, 440000) -- Flat ground, a rock ridge to the north-west.
 local DOME_SITE = point(15500, 4500) -- The unbuilt dome, from DOME.
@@ -17,7 +17,6 @@ local FREIGHT = point(-16000, -12000)
 local FACTORY_VIEW = point(4800, -6900, 10000) -- Three-quarter view, free camera.
 -- Morgan's framing, RTS camera.
 local DOME_VIEW = { point(256324, 441321, 26871), point(269465, 448054, 20244) }
-local HOUR = 10
 
 local function obj(handle)
   return handle and HandleToObject[handle]
@@ -85,37 +84,9 @@ function A.Spot(class, near)
   return best[1], best[2], cells
 end
 
--- Step 1 of the scene: the capture windows, the drone hubs and the dome's site. The site needs a
--- few seconds of game time before Setup2 completes it.
+-- Step 1 of the scene: the drone hubs and the dome's site. The site needs a few seconds of game time
+-- before Setup2 completes it.
 function A.Setup()
-  local igi = GetInGameInterface()
-
-  -- A new game can open in overview mode, which hides the notifications' text.
-  igi:SetMode("selection")
-
-  for _, w in ipairs(igi) do
-    if w.class == "XVignetteOverlay" then
-      A.vignette = w
-    end
-  end
-
-  -- Above the scene and the pause vignette, below the HUD, the infopanel and the notifications.
-  A.backdrop = XWindow:new({
-    Id = "idArtBackdrop",
-    ZOrder = 0,
-    Dock = "box",
-    Background = RGB(0, 0, 0),
-    HandleMouse = false,
-  }, igi)
-  A.backdrop:SetVisible(false)
-
-  -- Takes the mouse during a capture: no hovered row, no tooltip.
-  A.shield = XWindow:new(
-    { Id = "idArtShield", ZOrder = 10000000, Dock = "box", HandleMouse = true },
-    terminal.desktop
-  )
-  A.shield:SetVisible(false)
-
   for _, offset in ipairs(HUBS) do
     build("DroneHub", DOME + offset)
   end
@@ -286,83 +257,9 @@ function A.View(what)
   end
 end
 
--- The same light for every scene, and no status sign floating over a building.
-function A.Light()
-  SetTimeOfDay(HOUR * 60 * 1000, const.HourDuration)
-
-  local list = GetCurrentLightmodelList(CurrentMap)
-  SetLightmodel(
-    CurrentMap,
-    1,
-    (FindNextLightmodel(list, HOUR * 60) or GetStaticLightmodel(list)).id,
-    0
-  )
-
-  for _, label in ipairs { "Building", "Dome" } do
-    for _, o in ipairs(UICity.labels[label] or empty_table) do
-      o:ForEachAttach(function(attach)
-        if attach.class:starts_with("Sign") then
-          attach:ClearEnumFlags(const.efVisible)
-        end
-      end)
-    end
-  end
-end
-
--- Hides or brings back every interface window.
-function A.UI(show)
-  if show then
-    for _, w in ipairs(A.hidden) do
-      if w.window_state ~= "destroying" then
-        w:SetVisible(true)
-      end
-    end
-    A.hidden = {}
-  else
-    for _, w in ipairs(GetInGameInterface()) do
-      if w:GetVisible() and w ~= A.backdrop then
-        w:SetVisible(false)
-        A.hidden[#A.hidden + 1] = w
-      end
-    end
-  end
-end
-
--- "black" or "white": the interface alone over that colour. nil: back to the scene.
-function A.Matte(colour)
-  if colour then
-    A.backdrop:SetBackground(colour == "black" and RGB(0, 0, 0) or RGB(255, 255, 255))
-  end
-
-  A.backdrop:SetVisible(not not colour)
-  A.vignette:SetVisible(not colour)
-end
-
--- Also hides the developer menu bar, which the bridge's developer mode shows over the scene.
-function A.Shield(on)
-  A.shield:SetVisible(on)
-  for _, w in ipairs(terminal.desktop) do
-    if w.class == "DeveloperInterface" then
-      w:SetVisible(not on)
-    end
-  end
-  terminal.desktop:UpdateMouseTarget()
-  XDestroyRolloverWindow(true)
-end
-
--- The interface scales with the window: a larger one gives sharper cuts.
-function A.Mode(width, height)
-  CreateRealTimeThread(function()
-    ChangeVideoMode(width, height, 0, false, true)
-    WaitChangeVideoMode()
-    SetupViews()
-  end)
-end
-
+-- Removes the scene, before art/capture.lua's End.
 function A.Teardown()
   SelectObj(false)
-  A.UI(true)
-  A.Matte()
 
   local hubs = {}
   for _, key in ipairs { "factory", "panel", "unbuilt", "dome_site" } do
@@ -392,16 +289,6 @@ function A.Teardown()
       DoneObject(drone)
     end
   end
-
-  for _, w in ipairs { A.backdrop, A.shield } do
-    if w and w.window_state ~= "destroying" then
-      w:delete()
-    end
-  end
-
-  cameraRTS.Activate(1)
-  SetGameSpeed("pause")
-  rawset(_G, "Art", nil)
 end
 
 return true

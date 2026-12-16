@@ -20,4 +20,3 @@ step defaults
 sleep 3
 SM_TIMEOUT_MS=30000 step defaults
 step faults
-step health

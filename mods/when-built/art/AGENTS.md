@@ -15,12 +15,12 @@ When Built's icons and its store images, each written to its `mod/Images/` by a 
 
 The panels and scenes of the screenshots come from the running game, on a fresh `tools/game.sh fixture`, with nobody at its mouse or camera.
 
-1. `mods/when-built/art/capture.sh all`: builds the scene, enlarges the window toward 3840x2160 (the interface scales with it, so the cuts come out sharper) and fills `work/captures/`.
+1. `art/capture.sh when-built all`: builds the scene of `capture.lua` and takes the steps of `capture.sh` into `work/captures/`.
 2. `python3 mods/when-built/art/cut.py`: `work/cuts/` and `work/scenes/`.
 3. `python3 mods/when-built/art/store.py`, then compare each screenshot with the one in git.
-4. `mods/when-built/art/capture.sh teardown`: removes the scene and restores the window.
+4. `art/capture.sh when-built teardown`: removes the scene and restores the window.
 
-`mods/when-built/art/capture.sh panels`, `factory` or `dome` retakes one part of a scene already set up.
+`art/capture.sh when-built panels`, `factory` or `dome` retakes one part of a scene already set up.
 
 To reframe the dome shot: `bun tools/sm.ts 'Art.View("unbuilt")'`, move the camera by hand, then write `cameraRTS.GetPosLookAt()` into `DOME_VIEW` (`capture.lua`).
 
@@ -33,4 +33,4 @@ To reframe the dome shot: `bun tools/sm.ts 'Art.View("unbuilt")'`, move the came
 
 ## Requirements
 
-The repo's art requirements, plus NumPy, SciPy and inkscape.
+The repo's art requirements, plus SciPy and inkscape.

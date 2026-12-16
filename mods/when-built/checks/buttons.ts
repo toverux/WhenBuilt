@@ -4,38 +4,21 @@
 // checks/buttons.txt with its reason. Prints PASS, or FAIL with the actions to look at and the
 // skip lines naming an action the game lacks. Exit 1 on FAIL. Needs no running game.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { files, SOURCE } from '../../../tools/game-source.ts';
 
 // The mod's folder, which the paths below start from.
 const mod = join(import.meta.dir, '..');
-const source = join(
-  process.env.HOME!,
-  '.local/share/Steam/steamapps/common/Project Spark/ModTools/Src',
-);
-
-function luaFiles(dir: string): string[] {
-  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter(name => name.endsWith('.lua'))
-    .map(name => join(dir, name));
-}
-
-const xdefDirs = [
-  join(source, 'Lua/XDef'),
-  ...readdirSync(join(source, 'DLC')).map(dlc => join(source, 'DLC', dlc, 'Code/XDef')),
-].filter(dir => {
-  try {
-    return readdirSync(dir).length > 0;
-  } catch {
-    return false;
-  }
-});
 
 const actions = new Set<string>();
 
-for (const file of xdefDirs.flatMap(luaFiles)) {
-  for (const match of readFileSync(file, 'utf8').matchAll(/OnPressParam = "(\w+)"/g)) {
-    actions.add(match[1]!);
+for (const [path, text] of files) {
+  if (/^(Lua|DLC\/[^/]+\/Code)\/XDef\//.test(path)) {
+    for (const match of text.matchAll(/OnPressParam = "(\w+)"/g)) {
+      actions.add(match[1]!);
+    }
   }
 }
 
@@ -61,7 +44,7 @@ const uncovered = [...actions]
 const stale = [...skipped.keys()].filter(action => !actions.has(action)).sort();
 
 if (actions.size === 0) {
-  console.log(`FAIL buttons: no OnPressParam found under ${source}`);
+  console.log(`FAIL buttons: no OnPressParam found under ${SOURCE}`);
   process.exitCode = 1;
 } else if (uncovered.length > 0 || stale.length > 0) {
   const lines = [

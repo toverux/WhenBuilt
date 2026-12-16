@@ -17,7 +17,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `load [save]`, `save [name]` (overwrites; both default to `SmrTest`).
   - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel.
   - `fixture`: new game, fixed seed, a dome: what smoke needs.
-  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, its lines under its name.
+  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it.
   - `verify [mod]`: `mise check`, cold restart, the links and no store copy of a repo mod enabled in the game, fixture, smoke, a log free of every mod's errors. A store copy loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe.
   - `link [mod [payload]]`: links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone.
   - `errors`, `dismiss` (closes popups that pause the game), `log [regex]`.

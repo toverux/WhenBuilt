@@ -39,7 +39,7 @@ Bars every change is held to, in a review as much as in the work:
   - `README.md`; `.claude/skills/`: its own skills; `AGENTS.md`: what the mod is, then its Glossary, Structure, Commits, Code, Save safety, Decisions and After a game update (the steps `/smr-game-update` runs for it) sections, each only where the mod has some.
 - `dev/`: the bridge (`DevBridge/`, mod `SmrDevBridge`, never published), the fixture, the play harness and the release driver (`docs/agents/game.md`).
 - `lib/`: the shared library's source, which every mod ships a copy of (`docs/agents/code.md`).
-- `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts). `art/`: the game-pack scripts every mod's art reads from.
+- `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts), and `game-source.ts`, the game's Lua source a mod's `checks/` pin rules against. `art/`: the game-pack scripts every mod's art reads from, and the capture tools its store images start from.
 - `docs/adr/`, `docs/solutions/`: decisions and learnings, a record about one mod naming its folder in its `area`; search them before diagnosing or re-deciding. `docs/agents/`: the docs this file points at, and `cantrips-loop.md`, where the cantrips skills keep specs and tickets.
 
 Outside the repo:
@@ -55,7 +55,7 @@ Outside the repo:
 - `mise images:optimize`: every mod's PNGs, after an art script rewrites an image.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
-A commit message is a Conventional Commit, scoped `<mod>/<area>` inside one mod, the areas listed in its `AGENTS.md`, and `<mod>` alone across several of its areas or outside them (its README). A shared thing takes a root scope: `tools`, `bridge`, `play`, `smoke` (the harness), `lib`, `art` (the game-pack scripts), `agents` (the root agent files and docs, skills, loop config). A commit spanning mods, or a mod and the root, is scopeless; so is a root README, ADR or solution change, a `docs:`.
+A commit message is a Conventional Commit, scoped `<mod>/<area>` inside one mod, the areas listed in its `AGENTS.md`, and `<mod>` alone across several of its areas or outside them (its README). A shared thing takes a root scope: `tools`, `bridge`, `play`, `smoke` (the harness), `lib`, `art` (the game-pack scripts and capture tools), `agents` (the root agent files and docs, skills, loop config). A commit spanning mods, or a mod and the root, is scopeless; so is a root README, ADR or solution change, a `docs:`.
 A release (upload to the stores): `/smr-release <mod>`, which only the user can run.
 
 ## Save safety

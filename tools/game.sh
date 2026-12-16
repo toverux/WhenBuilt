@@ -136,9 +136,16 @@ step() {
   bun "$HERE/sm.ts" -f "$MODS/$SMOKE_MOD/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"
 }
 
+# The shared health step (dev/health.lua) on $SMOKE_MOD's namespace.
+health() {
+  { printf 'local ID = "%s"\n' "$(mod_field "$SMOKE_MOD" id)"; cat "$ROOT/dev/health.lua"; } \
+    | bun "$HERE/sm.ts" - 2>&1 || echo "FAIL health: no result"
+}
+
 # Smoke runs paused under the play harness (dev/play.lua): a popup or disaster cannot reach it.
-# Each mod's mods/<mod>/smoke/sequence.sh calls step and sleep, its steps and waits its own; the
-# mods run in folder-name order, each one's lines under its name.
+# Each mod's mods/<mod>/smoke/sequence.sh calls step and sleep, its steps and waits its own, then
+# the health step runs on its namespace; the mods run in folder-name order, each one's lines under
+# its name.
 smoke() {
   local folders failed="" out
   folders="$(mods_for "${1:-}")"
@@ -148,6 +155,7 @@ smoke() {
   for SMOKE_MOD in $folders; do
     # shellcheck source=/dev/null # each mod's own sequence
     out="$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
+    out+=$'\n'"$(health)"
     printf '== %s\n%s\n' "$SMOKE_MOD" "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
     case "$out" in *FAIL*) failed+=" $SMOKE_MOD" ;; esac
   done
