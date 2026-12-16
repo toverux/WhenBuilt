@@ -131,10 +131,14 @@ local function Settings()
     return class.ExpandStorableResources(station)
   end
 
+  -- A copy of a station whose resource was Remove while locked carries the game's pending removal
+  -- in storage_modes (MultiResourceDepotBase:ApplyResStorageMode), which the site shows as Remove.
   local function StationState(view, res)
     local states = view.transport_states
+    local modes = view.storage_modes
+    local pending = type(modes) == "table" and modes[res] == "remove"
 
-    return states and states[res] or "balance"
+    return states and states[res] or pending and "disabled" or "balance"
   end
 
   -- Every request a station creates wants its desired_amount, which SetDesiredAmount clamps to what
@@ -753,7 +757,6 @@ local function Settings()
       class = "Station",
       row = M.ResourceRows,
       broadcast = { class = "Station" },
-      gather = false,
       when = function(view)
         return view.show_depot_details
       end,
@@ -761,6 +764,7 @@ local function Settings()
         "GetResAcceptIcon",
         "ResourceRolloverText",
         "SetAcceptResourceState",
+        "IsResourceEnabled",
         "ExpandStorableResources",
         "GetMaxStorageForAnyOneResource",
       },
@@ -790,22 +794,54 @@ local function Settings()
       resources = StationResources,
       modes = { "balance", "stockpile", "disabled" }, -- Station.lua's transport_states.
       mode = "GetTransportState",
+      -- A copied pending removal goes, so the mod's key alone says what the player set.
       write = function(params, view, resources, mode)
         local states = table.copy(view.transport_states or empty_table)
+        local modes = type(params.storage_modes) == "table" and params.storage_modes
 
         for _, res in ipairs(resources) do
           states[res] = mode ~= "balance" and mode or nil
+          if modes then
+            modes[res] = nil
+          end
         end
 
         params.transport_states = next(states) and states or nil
+        if modes and not next(modes) then
+          params.storage_modes = nil
+        end
       end,
-      -- A resource locked when the station completes has no request yet, which the setter needs.
+      -- A resource locked when the station completes has no request yet, on which the setter
+      -- asserts: the state waits where the game keeps it for one, a removal in storage_modes, which
+      -- the request's creation consumes (ApplyResStorageMode), Stockpile in transport_policy.
       apply = function(bld, value)
         for res, state in sorted_pairs(value) do
           if (bld.demand or empty_table)[res] and (bld.supply or empty_table)[res] then
             bld:SetAcceptResourceState(res, state)
+          elseif state == "disabled" then
+            bld.storage_modes = bld.storage_modes or {}
+            bld.storage_modes[res] = "remove"
+          else
+            bld.transport_policy[res] = state
           end
         end
+      end,
+      -- Remove only where the request exists and is suspended: a locked resource has none, and
+      -- GetTransportState would call it Remove.
+      -- A pending removal rides in the game's storage_modes.
+      gather = function(bld)
+        local states = {}
+
+        for res, policy in pairs(bld.transport_policy or empty_table) do
+          states[res] = policy == "stockpile" and policy or nil
+        end
+        for res in pairs(bld.demand or empty_table) do
+          if not bld:IsResourceEnabled(res) then
+            states[res] = "disabled"
+          end
+        end
+
+        return next(states) and states or nil
       end,
     },
   }

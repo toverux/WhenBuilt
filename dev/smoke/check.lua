@@ -11,11 +11,16 @@ local notification = FindNotification("WhenBuiltComplete")
 local lines, failed, copies = {}, false, { copies = true }
 for i, case in ipairs(pending) do
   local bld = HandleToObject[case.handle]
+  local params = not pending.copies and bld:GetCopyParams()
+  local bad = {}
+
+  if case.unlock then
+    bad[#bad + 1] = case.unlock(bld)
+  end
 
   -- A path walks the building's fields (closed_shifts.2,
   -- upgrades_under_construction.<id>.canceled) or calls its methods (GetResStorageMode(Metals));
   -- "nil" wants the field absent.
-  local bad = {}
   for path, want in sorted_pairs(case.expect) do
     local got = bld
     for part in path:gmatch("[^.]+") do
@@ -55,7 +60,7 @@ for i, case in ipairs(pending) do
 
   if not pending.copies then
     local site = PlaceConstructionSite(UICity, case.class, point(100000 + i * 45000, 470000), 0)
-    site.copy_params = bld:GetCopyParams()
+    site.copy_params = params
     copies[#copies + 1] = {
       class = case.class,
       label = case.label,

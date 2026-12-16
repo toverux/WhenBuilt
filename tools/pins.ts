@@ -251,6 +251,21 @@ const pins: [boolean, string][] = [
       'GetMaxStorageForAnyOneResource: check StationDesired, mod/Code/Settings.lua',
   ],
   [
+    body(
+      'Lua/Buildings/MultiResourceDepot.lua',
+      'MultiResourceDepotBase:ApplyResStorageMode',
+    ).includes(
+      'if modes and modes[resource] == "remove" then\n\t\tmodes[resource] = nil\n\t\t' +
+        'self:SetAcceptResource(resource, false',
+    ) &&
+      body(
+        'Lua/Buildings/MultiResourceDepot.lua',
+        'MultiResourceDepotBase:RegisterResourceRequest',
+      ).includes('self:ApplyResStorageMode(resource)'),
+    'a station no longer refuses a resource whose request is created under a pending "remove" ' +
+      'in storage_modes: check transport_states and StationState, mod/Code/Settings.lua',
+  ],
+  [
     body('Lua/Buildings/Station.lua', 'Station:SetAcceptResourceState').includes(
       'for _, station in ipairs(self.city.labels.Station) do',
     ) &&

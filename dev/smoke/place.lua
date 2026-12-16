@@ -3,9 +3,11 @@
 -- A case with lines = n places n adjacent freight station lines, which merge into one station; the
 -- settings go on the last line and are expected on the station. A case with dlc runs only with that
 -- DLC.
--- after(bld) runs on the building as soon as it completes, before the mod applies the settings;
--- copy is what the copy is expected to hold, when it differs from the building; label names a case
--- whose class another case has.
+-- before() runs before the site is placed; after(bld) runs on the building as soon as it completes,
+-- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
+-- applied them and the copy's params are gathered, before the comparison, and the text it returns
+-- is a mismatch. copy is what the copy is expected to hold, when it differs from the building;
+-- label names a case whose class another case has.
 
 local AI, AUTOMATION, AMPLIFY =
   "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation", "MachinePartsFactory_Amplify"
@@ -13,7 +15,7 @@ for _, id in ipairs { AI, AUTOMATION, AMPLIFY } do
   UIColony:UnlockUpgrade(id)
 end
 
--- A station's transport states, and what the station holds of them; a copy keeps none of them.
+-- A station's transport states, and what the station and its copy hold of them.
 local STATES = { Metals = "stockpile", Concrete = "disabled" }
 local TRANSPORTED = {
   ["transport_policy.Metals"] = "stockpile",
@@ -21,11 +23,18 @@ local TRANSPORTED = {
   ["GetTransportState(Concrete)"] = "disabled",
   ["GetTransportState(Polymers)"] = "balance",
 }
-local BALANCED = {
-  ["transport_policy.Metals"] = "nil",
-  ["GetTransportState(Metals)"] = "balance",
-  ["GetTransportState(Concrete)"] = "balance",
-}
+
+-- Resources locked as the station completes, which none of the other cases reads: the station has
+-- no request for them until they unlock.
+local LOCKED = { "MachineParts", "Electronics", "PreciousMetals" }
+
+local function SetLocked(locked)
+  local set = locked and AddPresetLockStateReason or RemovePresetLockStateReason
+
+  for _, res in ipairs(LOCKED) do
+    set(Resources[res], "locked", "WhenBuiltSmoke")
+  end
+end
 
 local function With(expect, more)
   local merged = table.copy(expect)
@@ -122,18 +131,37 @@ local cases = {
   { "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
   { "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
   { "Elevator", { user_include_in_lrt = false }, { user_include_in_lrt = false } },
-  {
-    "StationSmall",
-    { transport_states = STATES },
-    TRANSPORTED,
-    copy = BALANCED,
-  },
+  { "StationSmall", { transport_states = STATES }, TRANSPORTED },
   {
     "FreightStation",
     { ui_working = false, notify = true, transport_states = STATES },
     With(TRANSPORTED, { ui_working = false, ["parts.2.class"] = "FreightStationPart" }),
     lines = 3,
-    copy = With(BALANCED, { ui_working = false }),
+    copy = With(TRANSPORTED, { ui_working = false }),
+  },
+  -- The states set on locked resources wait and apply once they unlock. The copy, gathered while
+  -- they are locked, carries them and calls the untouched one Balance, not Remove.
+  {
+    "StationSmall",
+    { transport_states = { MachineParts = "disabled", Electronics = "stockpile" } },
+    {
+      ["transport_policy.Electronics"] = "stockpile",
+      ["GetTransportState(MachineParts)"] = "disabled",
+      ["GetTransportState(Electronics)"] = "stockpile",
+      ["GetTransportState(PreciousMetals)"] = "balance",
+    },
+    label = "StationSmall locked",
+    before = function()
+      SetLocked(true)
+    end,
+    -- A request on a locked resource would apply the states through the setter, leaving the pending
+    -- path untested.
+    unlock = function(bld)
+      local requested = bld.demand.MachineParts
+
+      SetLocked(false)
+      return requested and "MachineParts had a request while locked"
+    end,
   },
   {
     "MechanizedDepotConcrete",
@@ -255,6 +283,10 @@ for i, case in ipairs(cases) do
     goto next
   end
 
+  if case.before then
+    case.before()
+  end
+
   local bld
   if case.lines then
     bld = PlaceLines(i, case)
@@ -277,6 +309,7 @@ for i, case in ipairs(cases) do
     handle = bld.handle,
     expect = case[3],
     copy = case.copy,
+    unlock = case.unlock,
     notify = case[2].notify,
   }
   ::next::

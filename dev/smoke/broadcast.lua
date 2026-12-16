@@ -19,7 +19,9 @@
 --              gamepad's X on Metals, set every resource of the clicked site alone; on a small
 --              train station site, a Ctrl+click on Metals sets it on a big train station site and
 --              on a 3-line freight station group, the others' other resources staying, and not on a
---              passenger station site; a plain click on the clicked site only.
+--              passenger station site; a plain click on the clicked site only; a copied removal
+--              (storage_modes) reads as Remove, and a Ctrl+click drops it on both train station
+--              sites.
 
 local state = rawget(_G, "WhenBuiltBroadcast")
 if not state then
@@ -321,6 +323,22 @@ Click(t1, metals, false)
 Expect(
   State(t1, "Metals") == "disabled" and State(t2, "Metals") == "stockpile",
   "a plain click on a station site's Metals reached another station site"
+)
+
+Params(t1).storage_modes = { Fuel = "remove" }
+Params(t2).storage_modes = { Fuel = "remove", Concrete = "remove" }
+Expect(State(t1, "Fuel") == "disabled", "a station site does not read a copied removal as Remove")
+Click(t1, fuel, true)
+
+local modes = Get(t2, "storage_modes") or empty_table
+
+Expect(
+  State(t1, "Fuel") == "balance" and State(t2, "Fuel") == "balance",
+  "Ctrl+click on a station site's Fuel, Remove by a copied removal, did not set Balance on both"
+)
+Expect(
+  Get(t1, "storage_modes") == nil and modes.Fuel == nil and modes.Concrete == "remove",
+  "Ctrl+click on a station site's Fuel did not drop the copied removal of Fuel alone"
 )
 
 local leader = freight.merge_leader
