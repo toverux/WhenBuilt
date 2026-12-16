@@ -12,7 +12,7 @@ A spec opens with a one-line title, a level-one heading on its first line.
 A spec or a ticket delivering roadmap items names them on a `Roadmap items:` line, and publishing a spec marks its items in flight through `/ca-roadmap`.
 Closing a feature, the human's act: close it through `/ca-storage`, with `--done` or `--not-planned` where its tickets are not all resolved, and through `/ca-roadmap`, then delete its folder.
 
-- Mirror: `toverux/WhenBuilt`
+- Mirror: `toverux/surviving-mars-mods`
 - Features: `.scratch`
 
 - **Publish the spec** (`publish-spec`) — write the spec to `.scratch/<feature>/spec.md` (kebab-case feature slug).
@@ -36,5 +36,5 @@ Read and write this repo's roadmap through `/ca-roadmap`.
 An item about one mod carries its `mod: <folder>` label, and each mod's label is on the `Labels:` line; an item about the shared tooling carries none.
 
 - Backend: `GitHub issues`
-- Tracker: `toverux/WhenBuilt`
+- Tracker: `toverux/surviving-mars-mods`
 - Labels: `mod: when-built`
