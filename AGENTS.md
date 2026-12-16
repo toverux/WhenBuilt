@@ -11,6 +11,9 @@ Mods: `when-built` (When Built, id `WhenBuilt`), `stub` (Stub, id `SmrStub`: nev
 
 Before working on a mod, read its `mods/<mod>/AGENTS.md`: its own rules, which this file leaves out.
 
+The shared pieces (`lib/`, `tools/`, `dev/`, `art/`, the `smr-` skills) exist to serve the mods: when a mod needs one to do more or to work differently, change it at the root for every mod rather than working around it in the mod, keeping every other mod's smoke and checks green.
+Before hooking a game method, copying or pinning a game rule, or writing a smoke case or art script, check whether another mod under `mods/` already does the same, and read how it does it: reuse what fits, and move what two mods need to the root.
+
 Read first, before:
 
 - driving the game (`game.sh`, `sm.ts`, smoke, saves, screenshots): `docs/agents/game.md`.
